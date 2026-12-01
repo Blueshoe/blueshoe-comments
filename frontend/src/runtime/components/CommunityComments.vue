@@ -56,7 +56,6 @@ const localComments = computed(() => {
   return props.comments?.length ? props.comments : (fetchedComments.value || [])
 })
 
-const expanded = ref(false)
 const commentBody = ref('')
 const guestName = ref('')
 const altchaPayload = ref('')
@@ -80,8 +79,7 @@ onMounted(() => {
 })
 
 watch(commentBody, (value) => {
-  if (expanded.value)
-    saveDraft(value)
+  saveDraft(value)
 })
 
 const totalCount = computed(() =>
@@ -127,7 +125,6 @@ async function submitComment() {
     commentBody.value = ''
     altchaPayload.value = ''
     guestName.value = ''
-    expanded.value = false
     showAuthPicker.value = false
     clearDraft()
     await syncFromServer()
@@ -363,23 +360,29 @@ function onReply(comment: CommunityComment) {
           </p>
         </div>
 
-        <div class="composer-slot">
-          <button
-            v-if="!expanded"
-            type="button"
-            class="composer-collapsed"
-            @click="expanded = true"
-          >
-            <Avatar :name="composerName" size="md" />
-            <span
-              class="composer-collapsed-placeholder"
-              :class="{ 'has-draft': !!commentBody }"
-            >
-              {{ commentBody || t('placeholder') }}
-            </span>
+        <div v-if="currentUser" class="composer-session">
+          <div class="composer-session-identity">
+            <Avatar :name="currentUser.name" size="sm" />
+            <div class="composer-session-copy">
+              <strong>{{ currentUser.name }}</strong>
+              <span v-if="currentUser.is_team">{{ t('teamBadge') }}</span>
+            </div>
+          </div>
+          <button type="button" class="logout-link" @click="logout">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="currentColor">
+              <path
+                d="M3 3.5A1.5 1.5 0 014.5 2h6A1.5 1.5 0 0112 3.5V6a.75.75 0 01-1.5 0V3.5a.5.5 0 00-.5-.5h-6a.5.5 0 00-.5.5v13a.5.5 0 00.5.5h6a.5.5 0 00.5-.5V14a.75.75 0 011.5 0v2.5A1.5 1.5 0 0110.5 18h-6A1.5 1.5 0 013 16.5v-13z"
+              />
+              <path
+                d="M13.22 6.22a.75.75 0 011.06 0l3 3a.75.75 0 010 1.06l-3 3a.75.75 0 11-1.06-1.06l1.72-1.72H8.75a.75.75 0 010-1.5h6.19l-1.72-1.72a.75.75 0 010-1.06z"
+              />
+            </svg>
+            {{ t('logoutBtn') }}
           </button>
+        </div>
 
-          <div v-else class="editor-box">
+        <div class="composer-slot">
+          <div class="editor-box">
             <MarkdownEditor
               v-model="commentBody"
               :placeholder="t('placeholder')"
@@ -392,6 +395,9 @@ function onReply(comment: CommunityComment) {
               :submitting="isSubmitting"
               @submit="requestSubmit"
             >
+              <template #leading>
+                <Avatar :name="composerName" size="md" />
+              </template>
               <template #footer-left>
                 <button type="button" class="coc-link" @click="showCoc = true">
                   {{ t('cocLink') }}
@@ -399,20 +405,6 @@ function onReply(comment: CommunityComment) {
               </template>
               <template #submit-wrap>
                 <div class="editor-submit">
-                  <span v-if="currentUser" class="footer-user">
-                    <strong>{{ currentUser.name }}</strong>
-                    <span v-if="currentUser.is_team" class="team-badge">{{ t('teamBadge') }}</span>
-                    <button type="button" class="logout-btn" @click="logout">
-                      {{ t('logoutBtn') }}
-                    </button>
-                  </span>
-                  <button
-                    type="button"
-                    class="pill-btn pill-btn-cancel"
-                    @click="expanded = false; showAuthPicker = false"
-                  >
-                    {{ t('cancelBtn') }}
-                  </button>
                   <div class="submit-wrap">
                     <button
                       type="button"
@@ -453,6 +445,8 @@ function onReply(comment: CommunityComment) {
             </MarkdownEditor>
           </div>
         </div>
+
+        <hr class="composer-divider">
 
         <div class="comments-meta">
           <span class="comments-count">{{ countLabel }}</span>

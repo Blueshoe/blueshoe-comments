@@ -68,6 +68,9 @@ export default defineAppConfig({
       // Optional. CTA buttons only; defaults to the body font when unset.
       buttonFont: '\'Oswald\', system-ui, sans-serif',
       buttonFontWeight: 500,
+      // Optional. Section headings (e.g. Community Discussion); falls back to buttonFont.
+      headingFont: '\'Oswald\', system-ui, sans-serif',
+      headingFontWeight: 700,
       dark: {
         bg: '#0f172a',
         color: '#e2e8f0',
@@ -77,7 +80,7 @@ export default defineAppConfig({
 })
 ```
 
-If unset, colors fall back to Nuxt UI CSS variables when present (`--ui-primary`, `--ui-bg`, `--ui-text`), and **font inherits** from the surrounding page. `buttonFont` / `buttonFontWeight` only affect CTA buttons (`submit-btn` / `pill-btn`); leave them unset to keep the body font.
+If unset, colors fall back to Nuxt UI CSS variables when present (`--ui-primary`, `--ui-bg`, `--ui-text`), and **font inherits** from the surrounding page. `buttonFont` / `buttonFontWeight` only affect CTA buttons (`submit-btn` / `pill-btn`); leave them unset to keep the body font. `headingFont` / `headingFontWeight` style the discussion title and fall back to the button font when unset.
 
 ### 3. Blog index / ToC — batch data, your UI
 

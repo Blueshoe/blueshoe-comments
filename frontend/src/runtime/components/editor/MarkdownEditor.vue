@@ -77,18 +77,25 @@ function onKeydown(event: KeyboardEvent) {
       @switch-mode="switchMode"
     />
 
-    <textarea
-      v-if="mode === 'write'"
-      ref="textarea"
-      class="editor-textarea"
-      :value="modelValue"
-      :placeholder="placeholder"
-      @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
-      @keydown="onKeydown"
-    />
-    <div v-else class="editor-preview">
-      <div v-if="modelValue" class="comment-body" v-html="previewHtml" />
-      <span v-else style="color: #94a3b8">{{ previewEmpty }}</span>
+    <div class="editor-compose-row">
+      <div v-if="$slots.leading" class="editor-leading">
+        <slot name="leading" />
+      </div>
+      <div class="editor-compose-field">
+        <textarea
+          v-if="mode === 'write'"
+          ref="textarea"
+          class="editor-textarea"
+          :value="modelValue"
+          :placeholder="placeholder"
+          @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
+          @keydown="onKeydown"
+        />
+        <div v-else class="editor-preview">
+          <div v-if="modelValue" class="comment-body" v-html="previewHtml" />
+          <span v-else style="color: #94a3b8">{{ previewEmpty }}</span>
+        </div>
+      </div>
     </div>
   </div>
 

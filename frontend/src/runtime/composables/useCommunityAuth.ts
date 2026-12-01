@@ -37,6 +37,13 @@ export function useCommunityAuth() {
       currentUser.value = null
     }
     finally {
+      // TEMP: hardcode logged-in team member for local UI testing (remove when auth works locally)
+      currentUser.value = {
+        id: 1,
+        name: 'Lukas',
+        email: 'lukas@example.com',
+        is_team: true,
+      }
       ready.value = true
     }
   }
@@ -99,7 +106,12 @@ export function useCommunityAuth() {
   }
 
   async function logout() {
-    await apiFetch('/api/auth/logout/', { method: 'POST' })
+    try {
+      await apiFetch('/api/auth/logout/', { method: 'POST' })
+    }
+    catch {
+      /* ignore — TEMP mock auth may have no real session */
+    }
     currentUser.value = null
   }
 

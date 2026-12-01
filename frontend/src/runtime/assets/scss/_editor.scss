@@ -52,6 +52,23 @@
   background: #ffffff;
 }
 
+.community-root .editor-compose-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 0.35rem;
+}
+
+.community-root .editor-leading {
+  flex-shrink: 0;
+  padding-top: 0.15rem;
+}
+
+.community-root .editor-compose-field {
+  flex: 1;
+  min-width: 0;
+}
+
 .community-root .editor-toolbar {
   display: flex;
   align-items: center;
@@ -101,15 +118,16 @@
 }
 
 .community-root .editor-textarea {
+  display: block;
   width: 100%;
   min-height: 120px;
-  padding: 0.85rem 1rem;
+  padding: 0.15rem 0 0.85rem;
   border: none;
   outline: none;
   font-family: inherit;
   font-size: 0.95rem;
   resize: vertical;
-  background: #ffffff;
+  background: transparent;
   color: #111827;
 }
 
@@ -119,8 +137,8 @@
 
 .community-root .editor-preview {
   min-height: 120px;
-  padding: 0.85rem 1rem;
-  background: #ffffff;
+  padding: 0.15rem 0 0.85rem;
+  background: transparent;
   font-size: 0.95rem;
   line-height: 1.6;
 }

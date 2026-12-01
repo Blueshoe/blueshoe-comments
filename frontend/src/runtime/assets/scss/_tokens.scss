@@ -8,6 +8,9 @@
   /* CTA buttons; theme.buttonFont / buttonFontWeight override these. */
   --community-button-font: inherit;
   --community-button-font-weight: 600;
+  /* Section headings; theme.headingFont falls back to button font via the plugin. */
+  --community-heading-font: inherit;
+  --community-heading-font-weight: 700;
   --community-border: #e2e8f0;
   --community-muted: #64748b;
   --community-heading: #0f172a;
@@ -23,6 +26,8 @@ html.dark {
   /* Plugin always sets *-dark (falls back to light / inherit). Avoid `inherit` inside var(). */
   --community-button-font: var(--community-button-font-dark);
   --community-button-font-weight: var(--community-button-font-weight-dark);
+  --community-heading-font: var(--community-heading-font-dark);
+  --community-heading-font-weight: var(--community-heading-font-weight-dark);
   --community-border: #334155;
   --community-muted: #94a3b8;
   --community-heading: #f8fafc;

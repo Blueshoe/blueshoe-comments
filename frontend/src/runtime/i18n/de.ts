@@ -8,7 +8,7 @@ export const de: Record<I18nKey, string> = {
   discussionSubtitle: 'Nimm an der Unterhaltung teil und teile deine Meinung.',
   commentCountSingular: '1 Kommentar',
   commentCountPlural: '{n} Kommentare',
-  teamBadge: '🛡️ Maintainer',
+  teamBadge: 'Member',
   writeTab: 'Schreiben',
   previewTab: 'Vorschau',
   switchToPreview: 'Zur Vorschau wechseln',

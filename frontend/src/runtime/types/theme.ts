@@ -8,6 +8,10 @@ export interface CommunityThemeDark {
   buttonFont?: string
   /** Optional CTA/button font-weight (e.g. `500` or `bold`). */
   buttonFontWeight?: string | number
+  /** Optional section-heading font; falls back to buttonFont when unset. */
+  headingFont?: string
+  /** Optional section-heading font-weight; falls back to buttonFontWeight when unset. */
+  headingFontWeight?: string | number
 }
 
 export interface CommunityThemeConfig {
@@ -20,6 +24,10 @@ export interface CommunityThemeConfig {
   buttonFont?: string
   /** Optional CTA/button font-weight (e.g. `500` or `bold`). */
   buttonFontWeight?: string | number
+  /** Optional section-heading font; falls back to buttonFont when unset. */
+  headingFont?: string
+  /** Optional section-heading font-weight; falls back to buttonFontWeight when unset. */
+  headingFontWeight?: string | number
   dark?: CommunityThemeDark
 }
 

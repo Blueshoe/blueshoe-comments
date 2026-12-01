@@ -6,53 +6,6 @@
   margin-left: auto;
 }
 
-.community-root .composer-collapsed {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.7rem 0.9rem;
-  border: 1px solid #e2e8f0;
-  border-radius: var(--community-radius, 8px);
-  background: #ffffff;
-  cursor: text;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-
-.community-root .composer-collapsed:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-
-.community-root .composer-collapsed-placeholder {
-  color: #94a3b8;
-  font-size: 0.95rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.community-root .composer-collapsed-placeholder.has-draft {
-  color: #334155;
-}
-
-.community-root .footer-user {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.85rem;
-  color: #64748b;
-}
-
-.community-root .footer-user strong {
-  color: #334155;
-}
-
 .community-root .submit-wrap {
   position: relative;
   display: inline-flex;

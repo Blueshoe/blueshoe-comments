@@ -20,13 +20,37 @@ function applyThemeVars(theme: CommunityAppConfig['theme'] | undefined) {
   set('--community-font', theme.font)
   set('--community-button-font', theme.buttonFont)
   set('--community-button-font-weight', theme.buttonFontWeight)
+  set(
+    '--community-heading-font',
+    theme.headingFont || theme.buttonFont,
+  )
+  set(
+    '--community-heading-font-weight',
+    theme.headingFontWeight ?? theme.buttonFontWeight ?? 700,
+  )
 
-  // Dark overrides — always set button-*dark so CSS can use var() without `inherit` fallback
+  // Dark overrides — always set *-dark so CSS can use var() without `inherit` fallback
   // (lightningcss minify rejects `var(--x, inherit)`).
   set('--community-button-font-dark', theme.dark?.buttonFont || theme.buttonFont || 'inherit')
   set(
     '--community-button-font-weight-dark',
     theme.dark?.buttonFontWeight ?? theme.buttonFontWeight ?? 600,
+  )
+  set(
+    '--community-heading-font-dark',
+    theme.dark?.headingFont
+    || theme.headingFont
+    || theme.dark?.buttonFont
+    || theme.buttonFont
+    || 'inherit',
+  )
+  set(
+    '--community-heading-font-weight-dark',
+    theme.dark?.headingFontWeight
+    ?? theme.headingFontWeight
+    ?? theme.dark?.buttonFontWeight
+    ?? theme.buttonFontWeight
+    ?? 700,
   )
 
   if (theme.dark) {

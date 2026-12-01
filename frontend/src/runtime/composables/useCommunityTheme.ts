@@ -18,8 +18,14 @@ export function useCommunityTheme() {
           font: dark.font || t.font,
           buttonFont: dark.buttonFont || t.buttonFont,
           buttonFontWeight: dark.buttonFontWeight ?? t.buttonFontWeight,
+          headingFont: dark.headingFont || t.headingFont || dark.buttonFont || t.buttonFont,
+          headingFontWeight: dark.headingFontWeight ?? t.headingFontWeight ?? dark.buttonFontWeight ?? t.buttonFontWeight,
         }
-      : t
+      : {
+          ...t,
+          headingFont: t.headingFont || t.buttonFont,
+          headingFontWeight: t.headingFontWeight ?? t.buttonFontWeight,
+        }
 
     const vars: Record<string, string> = {}
     if (source.accent)
@@ -36,6 +42,10 @@ export function useCommunityTheme() {
       vars['--community-button-font'] = source.buttonFont
     if (source.buttonFontWeight !== undefined && source.buttonFontWeight !== null && source.buttonFontWeight !== '')
       vars['--community-button-font-weight'] = String(source.buttonFontWeight)
+    if (source.headingFont)
+      vars['--community-heading-font'] = source.headingFont
+    if (source.headingFontWeight !== undefined && source.headingFontWeight !== null && source.headingFontWeight !== '')
+      vars['--community-heading-font-weight'] = String(source.headingFontWeight)
     return vars
   }
 
