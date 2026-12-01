@@ -26,7 +26,9 @@ const showFormatting = ref(false)
 
 const previewHtml = computed(() => renderMarkdownPreview(props.modelValue))
 const switchLabel = computed(() =>
-  mode.value === 'write' ? props.switchToPreviewLabel : props.switchToMarkdownLabel,
+  mode.value === 'write'
+    ? props.switchToPreviewLabel
+    : props.switchToMarkdownLabel,
 )
 
 function toggleFormatting() {
@@ -34,7 +36,9 @@ function toggleFormatting() {
 }
 
 function switchMode() {
-  mode.value = mode.value === 'write' ? 'preview' : 'write'
+  mode.value = mode.value === 'write'
+    ? 'preview'
+    : 'write'
 }
 
 function insertFormat(before: string, after: string, placeholder: string) {

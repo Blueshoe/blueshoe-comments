@@ -53,7 +53,9 @@ const { loadDraft, saveDraft, clearDraft } = useCommentDraft(() => props.threadS
 const localComments = computed(() => {
   if (commentsStatus.value === 'success' && fetchedComments.value)
     return fetchedComments.value
-  return props.comments?.length ? props.comments : (fetchedComments.value || [])
+  return props.comments?.length
+    ? props.comments
+    : (fetchedComments.value || [])
 })
 
 const commentBody = ref('')
@@ -119,8 +121,12 @@ async function submitComment() {
   try {
     await postComment({
       body_markdown: commentBody.value,
-      guest_name: currentUser.value ? undefined : guestName.value || undefined,
-      altcha: currentUser.value ? undefined : altchaPayload.value || undefined,
+      guest_name: currentUser.value
+        ? undefined
+        : guestName.value || undefined,
+      altcha: currentUser.value
+        ? undefined
+        : altchaPayload.value || undefined,
     })
     commentBody.value = ''
     altchaPayload.value = ''
@@ -131,7 +137,9 @@ async function submitComment() {
   }
   catch (err) {
     console.error(err)
-    actionError.value = err instanceof Error ? err.message : 'Failed to post comment'
+    actionError.value = err instanceof Error
+      ? err.message
+      : 'Failed to post comment'
   }
   finally {
     isSubmitting.value = false
@@ -187,8 +195,12 @@ async function submitReply(parentId: number) {
     await postComment({
       parent_id: parentId,
       body_markdown: replyBody.value,
-      guest_name: currentUser.value ? undefined : guestName.value || undefined,
-      altcha: currentUser.value ? undefined : altchaPayload.value || undefined,
+      guest_name: currentUser.value
+        ? undefined
+        : guestName.value || undefined,
+      altcha: currentUser.value
+        ? undefined
+        : altchaPayload.value || undefined,
     })
     replyBody.value = ''
     activeReplyId.value = null
@@ -199,7 +211,9 @@ async function submitReply(parentId: number) {
   }
   catch (err) {
     console.error(err)
-    actionError.value = err instanceof Error ? err.message : 'Failed to post reply'
+    actionError.value = err instanceof Error
+      ? err.message
+      : 'Failed to post reply'
   }
   finally {
     isSubmitting.value = false
@@ -218,7 +232,9 @@ async function onDelete(comment: CommunityComment) {
   }
   catch (err) {
     console.error(err)
-    actionError.value = err instanceof Error ? err.message : 'Failed to delete comment'
+    actionError.value = err instanceof Error
+      ? err.message
+      : 'Failed to delete comment'
   }
 }
 
@@ -251,7 +267,10 @@ function mapCommentTree(
       return update(comment)
     if (!comment.replies?.length)
       return comment
-    return { ...comment, replies: mapCommentTree(comment.replies, commentId, update) }
+    return {
+      ...comment,
+      replies: mapCommentTree(comment.replies, commentId, update),
+    }
   })
 }
 
@@ -261,8 +280,12 @@ function patchCommentReaction(commentId: number, kind: ReactionKind, action: 'ad
     return
 
   fetchedComments.value = mapCommentTree(list, commentId, (comment) => {
-    const counts = { ...(comment.reactions?.counts || {}) }
-    let active = [...(comment.reactions?.active || [])]
+    const counts = {
+      ...(comment.reactions?.counts || {}),
+    }
+    let active = [
+      ...(comment.reactions?.active || []),
+    ]
     if (action === 'added') {
       counts[kind] = (counts[kind] || 0) + 1
       if (!active.includes(kind))
@@ -274,7 +297,10 @@ function patchCommentReaction(commentId: number, kind: ReactionKind, action: 'ad
         delete counts[kind]
       active = active.filter(k => k !== kind)
     }
-    return { ...comment, reactions: normalizeReactionSummary({ counts, active }) }
+    return {
+      ...comment,
+      reactions: normalizeReactionSummary({ counts, active }),
+    }
   })
 }
 
@@ -304,12 +330,19 @@ function findComment(commentId: number): CommunityComment | undefined {
 
 async function onReaction(commentId: number, kind: ReactionKind) {
   // Resolve visitor + correct `active` before optimistic UI (avoids wrong +/-).
-  await Promise.all([ensureCommentsActiveReady(), ensureReactionsActiveReady()])
+  await Promise.all([
+    ensureCommentsActiveReady(),
+    ensureReactionsActiveReady(),
+  ])
 
   const target = findComment(commentId)
   const snapshot = {
-    counts: { ...(target?.reactions?.counts || {}) },
-    active: [...(target?.reactions?.active || [])] as ReactionKind[],
+    counts: {
+      ...(target?.reactions?.counts || {}),
+    },
+    active: [
+      ...(target?.reactions?.active || []),
+    ] as ReactionKind[],
   }
   const wasActive = snapshot.active.includes(kind)
   patchCommentReaction(commentId, kind, wasActive ? 'removed' : 'added')
@@ -330,7 +363,9 @@ async function onReaction(commentId: number, kind: ReactionKind) {
 }
 
 function onReply(comment: CommunityComment) {
-  activeReplyId.value = activeReplyId.value === comment.id ? null : comment.id
+  activeReplyId.value = activeReplyId.value === comment.id
+    ? null
+    : comment.id
   replyBody.value = ''
   showAuthPicker.value = false
 }

@@ -1,5 +1,5 @@
-import { useRuntimeConfig } from '#imports'
 import { computed } from 'vue'
+import { useRuntimeConfig } from '#imports'
 
 export function useCommunityConfig() {
   const config = useRuntimeConfig()

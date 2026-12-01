@@ -1,7 +1,20 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 
-const MARKDOWN_ALLOWED_TAGS = ['p', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'strong', 'em', 'a', 'br', 'span']
+const MARKDOWN_ALLOWED_TAGS = [
+  'p',
+  'code',
+  'pre',
+  'blockquote',
+  'ul',
+  'ol',
+  'li',
+  'strong',
+  'em',
+  'a',
+  'br',
+  'span',
+]
 const MARKDOWN_ALLOWED_ATTR = ['href', 'class', 'rel']
 
 marked.setOptions({ breaks: true, gfm: true })
@@ -44,10 +57,40 @@ export function renderMarkdownPreview(markdownText: string): string {
 }
 
 export const FORMAT_BUTTONS = [
-  { key: 'bold', before: '**', after: '**', placeholder: 'bold' },
-  { key: 'italic', before: '*', after: '*', placeholder: 'italic' },
-  { key: 'code', before: '`', after: '`', placeholder: 'code' },
-  { key: 'codeBlock', before: '```python\n', after: '\n```', placeholder: 'code block' },
-  { key: 'link', before: '[', after: '](https://)', placeholder: 'link' },
-  { key: 'quote', before: '> ', after: '', placeholder: 'quote' },
+  {
+    key: 'bold',
+    before: '**',
+    after: '**',
+    placeholder: 'bold',
+  },
+  {
+    key: 'italic',
+    before: '*',
+    after: '*',
+    placeholder: 'italic',
+  },
+  {
+    key: 'code',
+    before: '`',
+    after: '`',
+    placeholder: 'code',
+  },
+  {
+    key: 'codeBlock',
+    before: '```python\n',
+    after: '\n```',
+    placeholder: 'code block',
+  },
+  {
+    key: 'link',
+    before: '[',
+    after: '](https://)',
+    placeholder: 'link',
+  },
+  {
+    key: 'quote',
+    before: '> ',
+    after: '',
+    placeholder: 'quote',
+  },
 ] as const

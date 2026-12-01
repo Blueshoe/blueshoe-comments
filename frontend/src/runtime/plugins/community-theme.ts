@@ -1,6 +1,6 @@
 import type { CommunityAppConfig } from '../types/theme'
-import { defineNuxtPlugin, useAppConfig } from '#imports'
 import { watch } from 'vue'
+import { defineNuxtPlugin, useAppConfig } from '#imports'
 
 function applyThemeVars(theme: CommunityAppConfig['theme'] | undefined) {
   if (import.meta.server || typeof document === 'undefined' || !theme)

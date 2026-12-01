@@ -1,7 +1,7 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { ReactionKind, ReactionSummary } from '../types/reaction'
-import { useAsyncData, useState } from '#imports'
 import { computed, onMounted, toValue } from 'vue'
+import { useAsyncData, useState } from '#imports'
 import { normalizeReactionSummary } from '../types/reaction'
 import { useCommunityApi } from './useCommunityApi'
 
@@ -111,7 +111,9 @@ export function useCommunityReactions(
   function applyLocalToggle(kind: ReactionKind, action: 'added' | 'removed') {
     const current = data.value || { ...empty }
     const counts = { ...current.counts }
-    let active = [...(current.active || [])]
+    let active = [
+      ...(current.active || []),
+    ]
     if (action === 'added') {
       counts[kind] = (counts[kind] || 0) + 1
       if (!active.includes(kind))

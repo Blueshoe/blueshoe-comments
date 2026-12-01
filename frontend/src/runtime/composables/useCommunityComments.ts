@@ -1,7 +1,7 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { CommunityComment, CreateCommentPayload } from '../types/comment'
-import { useAsyncData, useState } from '#imports'
 import { computed, onMounted, toValue } from 'vue'
+import { useAsyncData, useState } from '#imports'
 import { normalizeReactionSummary } from '../types/reaction'
 import { useCommunityApi } from './useCommunityApi'
 

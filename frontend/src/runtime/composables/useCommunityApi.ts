@@ -56,7 +56,9 @@ export function useCommunityApi() {
     if (!base) {
       throw new Error('community.apiBase is not configured')
     }
-    const url = `${base}${path.startsWith('/') ? path : `/${path}`}`
+    const url = `${base}${path.startsWith('/')
+      ? path
+      : `/${path}`}`
     const extraHeaders
       = init.headers && typeof init.headers === 'object' && !(init.headers instanceof Headers)
         ? { ...(init.headers as Record<string, string>) }
@@ -83,5 +85,11 @@ export function useCommunityApi() {
     return (await res.json()) as T
   }
 
-  return { apiBase, apiFetch, headers, getVisitorId, ensureVisitorId }
+  return {
+    apiBase,
+    apiFetch,
+    headers,
+    getVisitorId,
+    ensureVisitorId,
+  }
 }

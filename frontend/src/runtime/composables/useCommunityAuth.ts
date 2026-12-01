@@ -1,6 +1,6 @@
 import type { AuthProvider, CommunityUser } from '../types/auth'
-import { useState } from '#imports'
 import { onBeforeUnmount, onMounted } from 'vue'
+import { useState } from '#imports'
 import { subscribeOAuthSignals } from '../utils/oauth-signal'
 import { useCommunityApi } from './useCommunityApi'
 
@@ -24,26 +24,31 @@ export function useCommunityAuth() {
         ? providersRes
         : (providersRes as { providers?: AuthProvider[] }).providers || []
       // Stable UI order — Django SocialApp queryset order can vary by site/admin.
-      const preferred = ['github', 'google', 'linkedin_oauth2', 'twitter_oauth2', 'email_link']
+      const preferred = [
+        'github',
+        'google',
+        'linkedin_oauth2',
+        'twitter_oauth2',
+        'email_link',
+      ]
       providers.value = [...list].sort((a, b) => {
         const ia = preferred.indexOf(a.id)
         const ib = preferred.indexOf(b.id)
-        return (ia === -1 ? preferred.length : ia) - (ib === -1 ? preferred.length : ib)
+        return (ia === -1
+          ? preferred.length
+          : ia) - (ib === -1
+          ? preferred.length
+          : ib)
       })
       const user = (sessionRes as { user?: CommunityUser | null })?.user ?? (sessionRes as CommunityUser | null)
-      currentUser.value = user && typeof user === 'object' && 'id' in user ? user : null
+      currentUser.value = user && typeof user === 'object' && 'id' in user
+        ? user
+        : null
     }
     catch {
       currentUser.value = null
     }
     finally {
-      // TEMP: hardcode logged-in team member for local UI testing (remove when auth works locally)
-      currentUser.value = {
-        id: 1,
-        name: 'Lukas',
-        email: 'lukas@example.com',
-        is_team: true,
-      }
       ready.value = true
     }
   }
@@ -100,18 +105,15 @@ export function useCommunityAuth() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email,
-        next_url: typeof window !== 'undefined' ? window.location.href : '/',
+        next_url: typeof window !== 'undefined'
+          ? window.location.href
+          : '/',
       }),
     })
   }
 
   async function logout() {
-    try {
-      await apiFetch('/api/auth/logout/', { method: 'POST' })
-    }
-    catch {
-      /* ignore — TEMP mock auth may have no real session */
-    }
+    await apiFetch('/api/auth/logout/', { method: 'POST' })
     currentUser.value = null
   }
 

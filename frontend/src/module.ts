@@ -60,7 +60,9 @@ export default defineNuxtModule<ModuleOptions>({
     // Published package ships compressed CSS; local/source links use SCSS.
     const cssCompiled = resolver.resolve('./runtime/assets/css/community.css')
     const cssScss = resolver.resolve('./runtime/assets/scss/index.scss')
-    const cssPath = existsSync(cssCompiled) ? cssCompiled : cssScss
+    const cssPath = existsSync(cssCompiled)
+      ? cssCompiled
+      : cssScss
     nuxt.options.css = nuxt.options.css || []
     if (!nuxt.options.css.includes(cssPath)) {
       nuxt.options.css.push(cssPath)

@@ -1,7 +1,7 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { ReactionBatch, ReactionKind, ReactionTeaser } from '../types/reaction'
-import { useAsyncData } from '#imports'
 import { computed, toValue } from 'vue'
+import { useAsyncData } from '#imports'
 import { normalizeReactionCounts } from '../types/reaction'
 import { useCommunityApi } from './useCommunityApi'
 
@@ -49,7 +49,11 @@ export function useCommunityReactionBatch(
 
   const normalized = computed(() => {
     const value = toValue(slugs)
-    const list = Array.isArray(value) ? value : value ? [value] : []
+    const list = Array.isArray(value)
+      ? value
+      : value
+        ? [value]
+        : []
     return list.map(s => s.trim()).filter(Boolean).slice(0, 100)
   })
 

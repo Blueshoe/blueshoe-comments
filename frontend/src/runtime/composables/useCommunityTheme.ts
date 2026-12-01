@@ -1,6 +1,6 @@
 import type { CommunityAppConfig, CommunityThemeConfig } from '../types/theme'
-import { useAppConfig } from '#imports'
 import { computed } from 'vue'
+import { useAppConfig } from '#imports'
 
 export function useCommunityTheme() {
   const appConfig = useAppConfig() as { community?: CommunityAppConfig }
