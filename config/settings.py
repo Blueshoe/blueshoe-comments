@@ -48,6 +48,24 @@ ALL_SOCIAL_PROVIDERS = [
     if _name not in _EXCLUDED_PROVIDERS
 ]
 
+SOCIALACCOUNT_PROVIDERS = {
+    "twitter_oauth2": {
+        "SCOPE": [
+            "tweet.read",
+            "users.read",
+            "users.email",
+            "offline.access",
+        ],
+        "FIELDS": [
+            "id",
+            "name",
+            "username",
+            "profile_image_url",
+            "confirmed_email",
+        ],
+    }
+}
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -191,10 +209,12 @@ USE_X_FORWARDED_HOST = True
 
 # --- Allauth Headless Setup ---
 HEADLESS_ONLY = True
+LOGIN_REDIRECT_URL = "https://www.blueshoe.io/auth-callback.html"
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = env("ACCOUNT_DEFAULT_HTTP_PROTOCOL", default="https" if not DEBUG else "http")
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*"]
 ACCOUNT_EMAIL_VERIFICATION = "none"  # Social login primarily, bypass email verification for now or configure as needed
+SOCIALACCOUNT_AUTO_SIGNUP = True
 ACCOUNT_ADAPTER = "users.adapter.CustomAccountAdapter"
 SOCIALACCOUNT_ADAPTER = "users.adapter.CustomSocialAccountAdapter"
 
