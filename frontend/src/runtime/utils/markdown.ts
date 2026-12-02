@@ -1,5 +1,6 @@
+import type { DOMPurify as DOMPurifyInstance } from 'dompurify'
 import DOMPurify from 'dompurify'
-import { marked } from 'marked'
+import { Marked } from 'marked'
 
 const MARKDOWN_ALLOWED_TAGS = [
   'p',
@@ -17,20 +18,23 @@ const MARKDOWN_ALLOWED_TAGS = [
 ]
 const MARKDOWN_ALLOWED_ATTR = ['href', 'class', 'rel']
 
-marked.setOptions({ breaks: true, gfm: true })
+// Private instances — configuring the shared `marked` / `DOMPurify` singletons
+// would leak options and hooks into the host app.
+const markdown = new Marked({ breaks: true, gfm: true })
 
-let purifyHooked = false
+let purifier: DOMPurifyInstance | null = null
 
-function ensurePurifyHook() {
-  if (purifyHooked || typeof window === 'undefined')
-    return
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-    if (node.tagName === 'A' && node.hasAttribute('href')) {
-      node.setAttribute('rel', 'nofollow ugc')
-      node.setAttribute('target', '_blank')
-    }
-  })
-  purifyHooked = true
+function getPurifier(): DOMPurifyInstance {
+  if (!purifier) {
+    purifier = DOMPurify(window)
+    purifier.addHook('afterSanitizeAttributes', (node) => {
+      if (node.tagName === 'A' && node.hasAttribute('href')) {
+        node.setAttribute('rel', 'nofollow ugc')
+        node.setAttribute('target', '_blank')
+      }
+    })
+  }
+  return purifier
 }
 
 /** Server-safe strip for SSG preview when DOMPurify has no DOM */
@@ -44,12 +48,11 @@ function stripTags(html: string): string {
 export function renderMarkdownPreview(markdownText: string): string {
   if (!markdownText)
     return ''
-  const rawHtml = marked.parse(markdownText, { async: false }) as string
+  const rawHtml = markdown.parse(markdownText, { async: false })
   if (typeof window === 'undefined') {
     return stripTags(rawHtml)
   }
-  ensurePurifyHook()
-  return DOMPurify.sanitize(rawHtml, {
+  return getPurifier().sanitize(rawHtml, {
     ALLOWED_TAGS: MARKDOWN_ALLOWED_TAGS,
     ALLOWED_ATTR: MARKDOWN_ALLOWED_ATTR,
     ADD_ATTR: ['target'],

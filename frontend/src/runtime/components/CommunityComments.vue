@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CommunityComment } from '../types/comment'
-import type { ReactionKind } from '../types/reaction'
+import type { ReactionKind, ReactionToggleAction } from '../types/reaction'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useCommentDraft } from '../composables/useCommentDraft'
 import { useCommunityAuth } from '../composables/useCommunityAuth'
@@ -9,7 +9,7 @@ import { useCommunityCommentSchema } from '../composables/useCommunityCommentSch
 import { useCommunityConfig } from '../composables/useCommunityConfig'
 import { useCommunityReactions } from '../composables/useCommunityReactions'
 import { useCommunityI18n } from '../i18n'
-import { normalizeReactionSummary } from '../types/reaction'
+import { normalizeReactionSummary, toggleReactionSummary } from '../types/reaction'
 import AuthPicker from './auth/AuthPicker.vue'
 import CommentList from './comments/CommentList.vue'
 import MarkdownEditor from './editor/MarkdownEditor.vue'
@@ -39,8 +39,13 @@ const emit = defineEmits<{
   'refresh': []
 }>()
 
-const { t, coc } = useCommunityI18n(props.lang)
+const { t, coc, locale } = useCommunityI18n(props.lang)
 const { apiBase } = useCommunityConfig()
+// Start both fetches before awaiting — sequential awaits would serialize the requests.
+const [commentsApi, reactionsApi] = await Promise.all([
+  useCommunityComments(() => props.threadSlug),
+  useCommunityReactions(() => props.threadSlug),
+])
 const {
   data: fetchedComments,
   error: commentsError,
@@ -50,11 +55,11 @@ const {
   deleteComment,
   refresh,
   ensureActiveReady: ensureCommentsActiveReady,
-} = await useCommunityComments(() => props.threadSlug)
+} = commentsApi
 const {
   toggleReaction,
   ensureActiveReady: ensureReactionsActiveReady,
-} = await useCommunityReactions(() => props.threadSlug)
+} = reactionsApi
 const { currentUser, providers, fetchAuth, loginWith, requestMagicLink, logout } = useCommunityAuth()
 const { loadDraft, saveDraft, clearDraft } = useCommentDraft(() => props.threadSlug)
 
@@ -112,14 +117,84 @@ const challengeUrl = computed(() => `${apiBase.value}/api/captcha/challenge`)
 const canPostAsGuest = computed(() => !!altchaPayload.value && !isSubmitting.value)
 const composerName = computed(() => currentUser.value?.name || t('youAvatar'))
 
+const editorLabels = {
+  switchToPreviewLabel: t('switchToPreview'),
+  switchToMarkdownLabel: t('switchToMarkdown'),
+  formatToggleTitle: t('formatToggleTitle'),
+  previewEmpty: t('previewEmpty'),
+}
+
+const authPickerProps = computed(() => ({
+  providers: providers.value,
+  title: t('signInToPost'),
+  guestLabel: t('continueAsGuest'),
+  postAsGuestLabel: t('postAsGuest'),
+  guestNameLabel: t('guestNameLabel'),
+  guestNamePlaceholder: t('guestNamePlaceholder'),
+  guestName: guestName.value,
+  challengeUrl: challengeUrl.value,
+  canPostAsGuest: canPostAsGuest.value,
+  submitting: isSubmitting.value,
+  emailPlaceholder: t('emailLinkPlaceholder'),
+  sendMagicLinkLabel: t('sendMagicLinkBtn'),
+  sendingMagicLinkLabel: t('sendingMagicLinkBtn'),
+  magicLinkSentMessage: t('magicLinkSentMessage'),
+  magicLinkSentInstructions: t('magicLinkSentInstructions'),
+}))
+
+const authPickerListeners = {
+  'update:guestName': (value: string) => {
+    guestName.value = value
+  },
+  'provider': loginWith,
+  'verified': (payload: string) => {
+    altchaPayload.value = payload
+  },
+  'resetCaptcha': () => {
+    altchaPayload.value = ''
+  },
+  'postGuest': onPostGuest,
+  'magicLink': onMagicLink,
+  'close': () => {
+    showAuthPicker.value = false
+  },
+}
+
+function reportError(err: unknown, fallback: string) {
+  console.error(err)
+  actionError.value = err instanceof Error
+    ? err.message
+    : fallback
+}
+
+/** Mutations in `useCommunityComments` already refetched — only notify the host. */
+function emitSynced() {
+  emit('refresh')
+  emit('update:comments', localComments.value)
+}
+
 async function syncFromServer() {
   try {
     await refresh()
-    emit('refresh')
-    emit('update:comments', localComments.value)
+    emitSynced()
   }
   catch (err) {
     console.error(err)
+  }
+}
+
+function resetGuestAuth() {
+  altchaPayload.value = ''
+  guestName.value = ''
+  showAuthPicker.value = false
+}
+
+function guestFields() {
+  if (currentUser.value)
+    return {}
+  return {
+    guest_name: guestName.value || undefined,
+    altcha: altchaPayload.value || undefined,
   }
 }
 
@@ -135,25 +210,15 @@ async function submitComment() {
   try {
     await postComment({
       body_markdown: commentBody.value,
-      guest_name: currentUser.value
-        ? undefined
-        : guestName.value || undefined,
-      altcha: currentUser.value
-        ? undefined
-        : altchaPayload.value || undefined,
+      ...guestFields(),
     })
     commentBody.value = ''
-    altchaPayload.value = ''
-    guestName.value = ''
-    showAuthPicker.value = false
+    resetGuestAuth()
     clearDraft()
-    await syncFromServer()
+    emitSynced()
   }
   catch (err) {
-    console.error(err)
-    actionError.value = err instanceof Error
-      ? err.message
-      : 'Failed to post comment'
+    reportError(err, 'Failed to post comment')
   }
   finally {
     isSubmitting.value = false
@@ -209,25 +274,15 @@ async function submitReply(parentId: number) {
     await postComment({
       parent_id: parentId,
       body_markdown: replyBody.value,
-      guest_name: currentUser.value
-        ? undefined
-        : guestName.value || undefined,
-      altcha: currentUser.value
-        ? undefined
-        : altchaPayload.value || undefined,
+      ...guestFields(),
     })
     replyBody.value = ''
     activeReplyId.value = null
-    altchaPayload.value = ''
-    guestName.value = ''
-    showAuthPicker.value = false
-    await syncFromServer()
+    resetGuestAuth()
+    emitSynced()
   }
   catch (err) {
-    console.error(err)
-    actionError.value = err instanceof Error
-      ? err.message
-      : 'Failed to post reply'
+    reportError(err, 'Failed to post reply')
   }
   finally {
     isSubmitting.value = false
@@ -242,17 +297,14 @@ async function onDelete(comment: CommunityComment) {
   pendingDeleteId.value = null
   try {
     await deleteComment(comment.id)
-    await syncFromServer()
+    emitSynced()
   }
   catch (err) {
-    console.error(err)
-    actionError.value = err instanceof Error
-      ? err.message
-      : 'Failed to delete comment'
+    reportError(err, 'Failed to delete comment')
   }
 }
 
-async function onEdit(comment: CommunityComment) {
+function onEdit(comment: CommunityComment) {
   editingId.value = comment.id
   editingBody.value = comment.raw_markdown || ''
 }
@@ -264,10 +316,28 @@ async function saveEdit() {
     await updateComment(editingId.value, editingBody.value)
     editingId.value = null
     editingBody.value = ''
-    await syncFromServer()
+    emitSynced()
   }
   catch (err) {
-    console.error(err)
+    reportError(err, 'Failed to save comment')
+  }
+}
+
+async function onMagicLink(email: string) {
+  try {
+    await requestMagicLink(email)
+  }
+  catch (err) {
+    reportError(err, 'Failed to send login link')
+  }
+}
+
+async function onLogout() {
+  try {
+    await logout()
+  }
+  catch (err) {
+    reportError(err, 'Failed to sign out')
   }
 }
 
@@ -288,34 +358,15 @@ function mapCommentTree(
   })
 }
 
-function patchCommentReaction(commentId: number, kind: ReactionKind, action: 'added' | 'removed') {
+function patchCommentReaction(commentId: number, kind: ReactionKind, action: ReactionToggleAction) {
   const list = fetchedComments.value
   if (!list?.length)
     return
 
-  fetchedComments.value = mapCommentTree(list, commentId, (comment) => {
-    const counts = {
-      ...(comment.reactions?.counts || {}),
-    }
-    let active = [
-      ...(comment.reactions?.active || []),
-    ]
-    if (action === 'added') {
-      counts[kind] = (counts[kind] || 0) + 1
-      if (!active.includes(kind))
-        active.push(kind)
-    }
-    else {
-      counts[kind] = Math.max(0, (counts[kind] || 1) - 1)
-      if (counts[kind] === 0)
-        delete counts[kind]
-      active = active.filter(k => k !== kind)
-    }
-    return {
-      ...comment,
-      reactions: normalizeReactionSummary({ counts, active }),
-    }
-  })
+  fetchedComments.value = mapCommentTree(list, commentId, comment => ({
+    ...comment,
+    reactions: toggleReactionSummary(comment.reactions, kind, action),
+  }))
 }
 
 function restoreCommentReactions(
@@ -349,15 +400,7 @@ async function onReaction(commentId: number, kind: ReactionKind) {
     ensureReactionsActiveReady(),
   ])
 
-  const target = findComment(commentId)
-  const snapshot = {
-    counts: {
-      ...(target?.reactions?.counts || {}),
-    },
-    active: [
-      ...(target?.reactions?.active || []),
-    ] as ReactionKind[],
-  }
+  const snapshot = normalizeReactionSummary(findComment(commentId)?.reactions)
   const wasActive = snapshot.active.includes(kind)
   patchCommentReaction(commentId, kind, wasActive ? 'removed' : 'added')
 
@@ -417,7 +460,7 @@ function onReply(comment: CommunityComment) {
               <span v-if="currentUser.is_team">{{ t('teamBadge') }}</span>
             </div>
           </div>
-          <button type="button" class="logout-link" @click="logout">
+          <button type="button" class="logout-link" @click="onLogout">
             <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="currentColor">
               <path
                 d="M3 3.5A1.5 1.5 0 014.5 2h6A1.5 1.5 0 0112 3.5V6a.75.75 0 01-1.5 0V3.5a.5.5 0 00-.5-.5h-6a.5.5 0 00-.5.5v13a.5.5 0 00.5.5h6a.5.5 0 00.5-.5V14a.75.75 0 011.5 0v2.5A1.5 1.5 0 0110.5 18h-6A1.5 1.5 0 013 16.5v-13z"
@@ -435,10 +478,7 @@ function onReply(comment: CommunityComment) {
             <MarkdownEditor
               v-model="commentBody"
               :placeholder="t('placeholder')"
-              :switch-to-preview-label="t('switchToPreview')"
-              :switch-to-markdown-label="t('switchToMarkdown')"
-              :format-toggle-title="t('formatToggleTitle')"
-              :preview-empty="t('previewEmpty')"
+              v-bind="editorLabels"
               :submit-label="t('submitBtn')"
               :submitting-label="t('submittingBtn')"
               :submitting="isSubmitting"
@@ -465,28 +505,8 @@ function onReply(comment: CommunityComment) {
                     </button>
                     <AuthPicker
                       v-if="showAuthPicker && authTarget === 'comment' && !currentUser"
-                      :providers="providers"
-                      :title="t('signInToPost')"
-                      :guest-label="t('continueAsGuest')"
-                      :post-as-guest-label="t('postAsGuest')"
-                      :guest-name-label="t('guestNameLabel')"
-                      :guest-name-placeholder="t('guestNamePlaceholder')"
-                      :guest-name="guestName"
-                      :challenge-url="challengeUrl"
-                      :can-post-as-guest="canPostAsGuest"
-                      :submitting="isSubmitting"
-                      :email-placeholder="t('emailLinkPlaceholder')"
-                      :send-magic-link-label="t('sendMagicLinkBtn')"
-                      :sending-magic-link-label="t('sendingMagicLinkBtn')"
-                      :magic-link-sent-message="t('magicLinkSentMessage')"
-                      :magic-link-sent-instructions="t('magicLinkSentInstructions')"
-                      @update:guest-name="guestName = $event"
-                      @provider="loginWith"
-                      @verified="altchaPayload = $event"
-                      @reset-captcha="altchaPayload = ''"
-                      @post-guest="onPostGuest"
-                      @magic-link="(email) => requestMagicLink(email)"
-                      @close="showAuthPicker = false"
+                      v-bind="authPickerProps"
+                      v-on="authPickerListeners"
                     />
                   </div>
                 </div>
@@ -504,6 +524,7 @@ function onReply(comment: CommunityComment) {
         <CommentList
           :comments="localComments"
           :t="t"
+          :locale="locale"
           :active-reply-id="activeReplyId"
           @reply="onReply"
           @edit="onEdit"
@@ -515,10 +536,7 @@ function onReply(comment: CommunityComment) {
             <MarkdownEditor
               v-model="replyBody"
               :placeholder="t('replyPlaceholder')"
-              :switch-to-preview-label="t('switchToPreview')"
-              :switch-to-markdown-label="t('switchToMarkdown')"
-              :format-toggle-title="t('formatToggleTitle')"
-              :preview-empty="t('previewEmpty')"
+              v-bind="editorLabels"
               :submit-label="t('postReplyBtn')"
               :submitting-label="t('submittingBtn')"
               :submitting="isSubmitting"
@@ -544,28 +562,8 @@ function onReply(comment: CommunityComment) {
                     </button>
                     <AuthPicker
                       v-if="showAuthPicker && authTarget === 'reply' && !currentUser"
-                      :providers="providers"
-                      :title="t('signInToPost')"
-                      :guest-label="t('continueAsGuest')"
-                      :post-as-guest-label="t('postAsGuest')"
-                      :guest-name-label="t('guestNameLabel')"
-                      :guest-name-placeholder="t('guestNamePlaceholder')"
-                      :guest-name="guestName"
-                      :challenge-url="challengeUrl"
-                      :can-post-as-guest="canPostAsGuest"
-                      :submitting="isSubmitting"
-                      :email-placeholder="t('emailLinkPlaceholder')"
-                      :send-magic-link-label="t('sendMagicLinkBtn')"
-                      :sending-magic-link-label="t('sendingMagicLinkBtn')"
-                      :magic-link-sent-message="t('magicLinkSentMessage')"
-                      :magic-link-sent-instructions="t('magicLinkSentInstructions')"
-                      @update:guest-name="guestName = $event"
-                      @provider="loginWith"
-                      @verified="altchaPayload = $event"
-                      @reset-captcha="altchaPayload = ''"
-                      @post-guest="onPostGuest"
-                      @magic-link="(email) => requestMagicLink(email)"
-                      @close="showAuthPicker = false"
+                      v-bind="authPickerProps"
+                      v-on="authPickerListeners"
                     />
                   </div>
                 </div>
@@ -578,10 +576,7 @@ function onReply(comment: CommunityComment) {
           <MarkdownEditor
             v-model="editingBody"
             :placeholder="t('placeholder')"
-            :switch-to-preview-label="t('switchToPreview')"
-            :switch-to-markdown-label="t('switchToMarkdown')"
-            :format-toggle-title="t('formatToggleTitle')"
-            :preview-empty="t('previewEmpty')"
+            v-bind="editorLabels"
             :submit-label="t('saveRevisionBtn')"
             :submitting-label="t('savingRevisionBtn')"
             @submit="saveEdit"

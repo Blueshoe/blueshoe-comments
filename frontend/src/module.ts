@@ -1,6 +1,7 @@
+import type { ModuleDependencies, Nuxt } from '@nuxt/schema'
 import type { CommunityThemeConfig } from './runtime/types/theme'
 import { existsSync, promises as fsp } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import {
   addComponent,
   addImportsDir,
@@ -8,7 +9,6 @@ import {
   createResolver,
   defineNuxtModule,
   hasNuxtModule,
-  installModule,
 } from '@nuxt/kit'
 import { defu } from 'defu'
 
@@ -37,28 +37,43 @@ const defaultTheme: CommunityThemeConfig = {
   },
 }
 
+function hostHasSchemaOrg(nuxt: Nuxt): boolean {
+  return hasNuxtModule('nuxt-schema-org', nuxt) || hasNuxtModule('@nuxtjs/seo', nuxt)
+}
+
+async function syncAuthCallback(src: string, publicDir: string) {
+  const dest = join(publicDir, 'auth-callback.html')
+  const source = await fsp.readFile(src, 'utf8')
+  const current = await fsp.readFile(dest, 'utf8').catch(() => null)
+  if (current === source)
+    return
+  await fsp.mkdir(publicDir, { recursive: true })
+  await fsp.writeFile(dest, source)
+}
+
 export default defineNuxtModule<ModuleOptions>({
   meta: {
     name: '@blueshoe/community-widget',
     configKey: 'community',
     compatibility: {
-      nuxt: '>=4.0.0',
+      nuxt: '>=4.6.0',
     },
+  },
+  // `installModule()` skips the dependencies of `nuxt-schema-org` (nuxt-site-config),
+  // so it is declared here and Nuxt installs the whole tree.
+  moduleDependencies(nuxt): ModuleDependencies {
+    const options = (nuxt.options as { community?: ModuleOptions }).community
+    if (options?.schemaOrg === false || hostHasSchemaOrg(nuxt))
+      return {}
+    return { 'nuxt-schema-org': {} }
   },
   defaults: {
     apiBase: '',
     authCallback: true,
     schemaOrg: true,
   },
-  async setup(options, nuxt) {
+  setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
-
-    if (options.schemaOrg !== false) {
-      const schemaOrgReady = hasNuxtModule('nuxt-schema-org')
-        || hasNuxtModule('@nuxtjs/seo')
-      if (!schemaOrgReady)
-        await installModule('nuxt-schema-org')
-    }
 
     nuxt.options.runtimeConfig.public.community = defu(
       nuxt.options.runtimeConfig.public.community as Record<string, unknown> | undefined,
@@ -74,14 +89,11 @@ export default defineNuxtModule<ModuleOptions>({
 
     // Published package ships compressed CSS; local/source links use SCSS.
     const cssCompiled = resolver.resolve('./runtime/assets/css/community.css')
-    const cssScss = resolver.resolve('./runtime/assets/scss/index.scss')
     const cssPath = existsSync(cssCompiled)
       ? cssCompiled
-      : cssScss
-    nuxt.options.css = nuxt.options.css || []
-    if (!nuxt.options.css.includes(cssPath)) {
+      : resolver.resolve('./runtime/assets/scss/index.scss')
+    if (!nuxt.options.css.includes(cssPath))
       nuxt.options.css.push(cssPath)
-    }
 
     addPlugin(resolver.resolve('./runtime/plugins/community-theme'))
     addImportsDir(resolver.resolve('./runtime/composables'))
@@ -96,26 +108,32 @@ export default defineNuxtModule<ModuleOptions>({
       filePath: resolver.resolve('./runtime/components/CommunityReactions.vue'),
     })
 
+    // Runtime code imports `#community/schema-org`; without nuxt-schema-org (disabled
+    // or missing) it points at a no-op so the build never breaks on `#schema-org/app`.
+    nuxt.hook('modules:done', () => {
+      const adapter = '#schema-org/app' in nuxt.options.alias
+        ? './runtime/schema-org/nuxt-schema-org'
+        : './runtime/schema-org/noop'
+      nuxt.options.alias['#community/schema-org'] = resolver.resolve(adapter)
+    })
+
     if (options.authCallback !== false) {
+      const callbackDir = resolver.resolve('./runtime/public')
+
       nuxt.hook('nitro:config', async (nitroConfig) => {
-        nitroConfig.publicAssets ||= []
-        const src = resolver.resolve('./runtime/public/auth-callback.html')
-        const publicDir = join(nuxt.options.rootDir, 'public')
         try {
-          await fsp.mkdir(publicDir, { recursive: true })
-          const dest = join(publicDir, 'auth-callback.html')
-          try {
-            await fsp.access(dest)
-          }
-          catch {
-            await fsp.copyFile(src, dest)
-          }
+          // Overwrite stale copies so callback fixes ship with module updates.
+          await syncAuthCallback(
+            join(callbackDir, 'auth-callback.html'),
+            resolve(nuxt.options.rootDir, nuxt.options.dir.public),
+          )
         }
         catch {
-          // Host may not have a writable public/ yet; document fallback in README.
+          // Host may not have a writable public/ — Nitro still serves the file below.
         }
+        nitroConfig.publicAssets ||= []
         nitroConfig.publicAssets.push({
-          dir: resolver.resolve('./runtime/public'),
+          dir: callbackDir,
           maxAge: 60 * 60 * 24 * 7,
         })
       })

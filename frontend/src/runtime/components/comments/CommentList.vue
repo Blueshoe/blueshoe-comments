@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CommunityTranslateFn } from '../../i18n'
+import type { CommunityLocale, CommunityTranslateFn } from '../../i18n'
 import type { CommunityComment } from '../../types/comment'
 import type { ReactionKind } from '../../types/reaction'
 import CommentItem from './CommentItem.vue'
@@ -7,6 +7,7 @@ import CommentItem from './CommentItem.vue'
 defineProps<{
   comments: CommunityComment[]
   t: CommunityTranslateFn
+  locale?: CommunityLocale
   activeReplyId?: number | null
 }>()
 
@@ -25,6 +26,7 @@ defineEmits<{
       :key="comment.id"
       :comment="comment"
       :t="t"
+      :locale="locale"
       :allow-reply="true"
       :active-reply-id="activeReplyId"
       @reply="$emit('reply', $event)"

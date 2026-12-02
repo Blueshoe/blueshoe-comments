@@ -137,7 +137,7 @@ const { data: reactions } = await useCommunityReactions(slug)
 
 ### 5. Auth callback
 
-With `community.authCallback: true` (default), the module copies `auth-callback.html` into your app `public/` (and serves it via Nitro public assets). Required for OAuth popup login.
+With `community.authCallback: true` (default), the module copies `auth-callback.html` into your app `public/` and refreshes that copy when the module ships a newer one (and serves it via Nitro public assets). Required for OAuth popup login.
 
 Ensure your site can serve `/auth-callback.html` (respect `app.baseURL` if set).
 
@@ -170,10 +170,10 @@ For doc index / ToC cards, use `useCommunityReactionBatch` only.
 
 ### Components (auto-imported)
 
-| Component            | Props                                             |
-| -------------------- | ------------------------------------------------- |
+| Component            | Props                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------- |
 | `CommunityComments`  | `thread-slug`, `comments` (initial/SSG data), optional `structured-data` / `page-url` |
-| `CommunityReactions` | `thread-slug`, `reactions` (`{ counts, active }`) |
+| `CommunityReactions` | `thread-slug`, `reactions` (`{ counts, active }`)                                     |
 
 No teaser widget — ToC UI stays in the host app.
 
@@ -181,7 +181,7 @@ No teaser widget — ToC UI stays in the host app.
 
 Approved comments are registered with [`nuxt-schema-org`](https://nuxtseo.com/docs/schema-org/getting-started/introduction) via `defineComment`, nested under `Article.comment` / `commentCount` (merges onto the shared `#article` node). That keeps Google from treating orphan Comments as Discussion-Forum rich results, and lands in the static JSON-LD when you `nuxt generate`.
 
-The module installs `nuxt-schema-org` when missing. If the host already uses `@nuxtjs/seo` or `nuxt-schema-org`, nothing is duplicated. Disable with `community.schemaOrg: false`.
+When the host has neither `nuxt-schema-org` nor `@nuxtjs/seo`, the module declares `nuxt-schema-org` as a module dependency, so Nuxt installs it together with `nuxt-site-config`. Nothing is duplicated when one of those modules is already present. Disable with `community.schemaOrg: false` — the widget still renders, it just emits no JSON-LD.
 
 ```ts
 // nuxt.config.ts — optional; default is true
@@ -196,10 +196,10 @@ export default defineNuxtConfig({
 
 #### Who owns what
 
-| Concern | Owner |
-| --- | --- |
-| Page type (`Article` / `BlogPosting` / `NewsArticle` / `TechArticle`), headline, author, dates, image | **Host app** |
-| `comment` + `commentCount` (UGC) | **This module** |
+| Concern                                                                                               | Owner           |
+| ----------------------------------------------------------------------------------------------------- | --------------- |
+| Page type (`Article` / `BlogPosting` / `NewsArticle` / `TechArticle`), headline, author, dates, image | **Host app**    |
+| `comment` + `commentCount` (UGC)                                                                      | **This module** |
 
 `BlogPosting` is the better fit for blog posts — but this widget only knows comments, not whether the page is a blog, doc, or news piece. Unhead has no separate `defineBlogPosting`; the host sets the subtype on `defineArticle`. Both sides merge on `#article`:
 
@@ -212,9 +212,9 @@ const { data: comments } = await useCommunityComments(slug)
 useSchemaOrg([
   defineArticle({
     '@type': 'BlogPosting', // or 'Article', 'TechArticle', …
-    headline: '…',
-    datePublished: '…',
-    author: { name: '…' },
+    'headline': '…',
+    'datePublished': '…',
+    'author': { name: '…' },
   }),
 ])
 </script>
@@ -225,7 +225,7 @@ useSchemaOrg([
 </template>
 ```
 
-Only `approved` comments are included (`author`, `datePublished`, plain-text `text`, optional `dateModified` / `upvoteCount`, nested replies, `#comment-{id}` URLs).
+Only `approved` comments are included (`author`, `datePublished`, plain-text `text`, optional `dateModified` / `upvoteCount`, nested replies, `#comment-{id}` URLs). Those URLs use the canonical site URL from `nuxt-site-config` (so `nuxt generate` does not bake in `localhost`); pass `page-url` to override.
 
 ### Types (shape)
 

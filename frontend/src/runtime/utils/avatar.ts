@@ -13,17 +13,18 @@ const AVATAR_COLORS = [
 
 export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0)
+  const first = parts[0]
+  if (!first)
     return '?'
-  if (parts.length === 1)
-    return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+  const last = parts.at(-1)
+  if (parts.length === 1 || !last)
+    return first.slice(0, 2).toUpperCase()
+  return `${first[0] ?? ''}${last[0] ?? ''}`.toUpperCase()
 }
 
 export function getAvatarColor(name: string): string {
   let hash = 0
-  for (let i = 0; i < name.length; i++) {
+  for (let i = 0; i < name.length; i++)
     hash = name.charCodeAt(i) + ((hash << 5) - hash)
-  }
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length] ?? '#3b82f6'
 }

@@ -59,16 +59,12 @@ export function useCommunityApi() {
     const url = `${base}${path.startsWith('/')
       ? path
       : `/${path}`}`
-    const extraHeaders
-      = init.headers && typeof init.headers === 'object' && !(init.headers instanceof Headers)
-        ? { ...(init.headers as Record<string, string>) }
-        : {}
 
     const res = await fetch(url, {
       credentials: 'include',
       cache: 'no-store',
       ...init,
-      headers: headers(extraHeaders),
+      headers: headers(Object.fromEntries(new Headers(init.headers))),
     })
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))

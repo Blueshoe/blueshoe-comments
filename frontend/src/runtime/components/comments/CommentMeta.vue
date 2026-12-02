@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { CommunityTranslateFn } from '../../i18n'
+import type { CommunityLocale, CommunityTranslateFn } from '../../i18n'
 import { computed } from 'vue'
-import { formatRelativeTime } from '../../utils/time'
+import { formatRelativeTime, useRelativeTimeNow } from '../../utils/time'
 
 const props = defineProps<{
   authorName: string
@@ -11,9 +11,11 @@ const props = defineProps<{
   teamBadge: string
   editedLabel: string
   t: CommunityTranslateFn
+  locale?: CommunityLocale
 }>()
 
-const relative = computed(() => formatRelativeTime(props.createdAt, props.t))
+const now = useRelativeTimeNow()
+const relative = computed(() => formatRelativeTime(props.createdAt, props.t, props.locale, now.value))
 </script>
 
 <template>

@@ -1,11 +1,11 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { ReactionBatch, ReactionKind, ReactionTeaser } from '../types/reaction'
+import type { AsyncStatus, Awaitable } from '../utils/async-data'
 import { computed, toValue } from 'vue'
 import { useAsyncData } from '#imports'
 import { normalizeReactionCounts } from '../types/reaction'
+import { withAwaitable } from '../utils/async-data'
 import { useCommunityApi } from './useCommunityApi'
-
-type AsyncStatus = 'idle' | 'pending' | 'success' | 'error'
 
 export interface UseCommunityReactionBatchApi {
   data: Ref<ReactionBatch>
@@ -16,22 +16,19 @@ export interface UseCommunityReactionBatchApi {
   batch: Ref<ReactionBatch>
 }
 
-export type UseCommunityReactionBatchReturn = UseCommunityReactionBatchApi & {
-  then: (
-    onFulfilled: (value: UseCommunityReactionBatchApi) => unknown,
-    onRejected?: (reason: unknown) => unknown,
-  ) => Promise<unknown>
-}
+export type UseCommunityReactionBatchReturn = Awaitable<UseCommunityReactionBatchApi>
 
-function stableKey(slugs: string[]): string {
-  return [...slugs].map(s => s.trim()).filter(Boolean).sort().join(',')
-}
-
-function toTeaser(raw: {
+interface RawTeaser {
   comment_count?: number
   reactions?: Partial<Record<ReactionKind, number>>
   active_reactions?: ReactionKind[]
-}): ReactionTeaser {
+}
+
+function stableKey(slugs: string[]): string {
+  return [...slugs].sort().join(',')
+}
+
+function toTeaser(raw: RawTeaser): ReactionTeaser {
   return {
     comment_count: raw.comment_count || 0,
     reactions: normalizeReactionCounts(raw.reactions),
@@ -63,11 +60,7 @@ export function useCommunityReactionBatch(
       if (normalized.value.length === 0)
         return {} as ReactionBatch
       const qs = encodeURIComponent(normalized.value.join(','))
-      const raw = await apiFetch<Record<string, {
-        comment_count?: number
-        reactions?: Partial<Record<ReactionKind, number>>
-        active_reactions?: ReactionKind[]
-      }>>(`/api/reactions/batch/?thread_slug=${qs}`)
+      const raw = await apiFetch<Record<string, RawTeaser>>(`/api/reactions/batch/?thread_slug=${qs}`)
 
       const batch: ReactionBatch = {}
       // Keep host slug order (not API object-key order).
@@ -87,25 +80,12 @@ export function useCommunityReactionBatch(
 
   const { data, pending, error, refresh, status } = asyncData
 
-  const api = {
+  return withAwaitable<UseCommunityReactionBatchApi>({
     data,
     pending,
     error,
     refresh,
     status,
     batch: data,
-  }
-
-  // Awaitable for SSR — resolve to API object, not asyncData payload.
-  return {
-    ...api,
-    then(
-      onFulfilled: (value: UseCommunityReactionBatchApi) => unknown,
-      onRejected?: (reason: unknown) => unknown,
-    ) {
-      return Promise.resolve(asyncData as PromiseLike<unknown>)
-        .then(() => api)
-        .then(onFulfilled, onRejected)
-    },
-  } as UseCommunityReactionBatchReturn
+  }, asyncData)
 }

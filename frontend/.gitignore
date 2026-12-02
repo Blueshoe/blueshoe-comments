@@ -1,6 +1,7 @@
 node_modules
 dist
 .nuxt
+.output
 playground/.nuxt
 playground/node_modules
 .DS_Store

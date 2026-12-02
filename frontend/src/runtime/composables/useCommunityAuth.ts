@@ -4,6 +4,25 @@ import { useState } from '#imports'
 import { subscribeOAuthSignals } from '../utils/oauth-signal'
 import { useCommunityApi } from './useCommunityApi'
 
+// Stable UI order — Django SocialApp queryset order can vary by site/admin.
+const PREFERRED_PROVIDERS = [
+  'github',
+  'google',
+  'linkedin_oauth2',
+  'twitter_oauth2',
+  'email_link',
+]
+
+function providerRank(id: string): number {
+  const index = PREFERRED_PROVIDERS.indexOf(id)
+  return index === -1
+    ? PREFERRED_PROVIDERS.length
+    : index
+}
+
+// Client-only: concurrent callers (composable + widget mount) share one request.
+let pendingAuthFetch: Promise<void> | null = null
+
 export function useCommunityAuth() {
   const { apiBase, apiFetch } = useCommunityApi()
   const currentUser = useState<CommunityUser | null>('community-current-user', () => null)
@@ -14,7 +33,7 @@ export function useCommunityAuth() {
   let authPopup: Window | null = null
   let oauthLoginSettled = false
 
-  async function fetchAuth() {
+  async function loadAuth() {
     try {
       const [providersRes, sessionRes] = await Promise.all([
         apiFetch<{ providers?: AuthProvider[] } | AuthProvider[]>('/api/auth/providers/'),
@@ -22,24 +41,8 @@ export function useCommunityAuth() {
       ])
       const list = Array.isArray(providersRes)
         ? providersRes
-        : (providersRes as { providers?: AuthProvider[] }).providers || []
-      // Stable UI order — Django SocialApp queryset order can vary by site/admin.
-      const preferred = [
-        'github',
-        'google',
-        'linkedin_oauth2',
-        'twitter_oauth2',
-        'email_link',
-      ]
-      providers.value = [...list].sort((a, b) => {
-        const ia = preferred.indexOf(a.id)
-        const ib = preferred.indexOf(b.id)
-        return (ia === -1
-          ? preferred.length
-          : ia) - (ib === -1
-          ? preferred.length
-          : ib)
-      })
+        : providersRes?.providers || []
+      providers.value = [...list].sort((a, b) => providerRank(a.id) - providerRank(b.id))
       const user = (sessionRes as { user?: CommunityUser | null })?.user ?? (sessionRes as CommunityUser | null)
       currentUser.value = user && typeof user === 'object' && 'id' in user
         ? user
@@ -51,6 +54,15 @@ export function useCommunityAuth() {
     finally {
       ready.value = true
     }
+  }
+
+  function fetchAuth(): Promise<void> {
+    if (import.meta.server)
+      return loadAuth()
+    pendingAuthFetch ||= loadAuth().finally(() => {
+      pendingAuthFetch = null
+    })
+    return pendingAuthFetch
   }
 
   function closeAuthPopup() {
@@ -86,17 +98,27 @@ export function useCommunityAuth() {
       return
     ensureOAuthSubscription()
     oauthLoginSettled = false
-    const callbackUrl = encodeURIComponent(`${window.location.origin}/auth-callback.html`)
-    const authUrl = `${apiBase.value}/_allauth/browser/v1/auth/provider/redirect?provider=${providerId}&callback_url=${callbackUrl}&process=login`
-    authPopup = window.open(authUrl, 'auth-popup', 'width=600,height=700,scrollbars=yes')
+    authPopup = window.open(
+      providerRedirectUrl(providerId, `${window.location.origin}/auth-callback.html`),
+      'auth-popup',
+      'width=600,height=700,scrollbars=yes',
+    )
     return authPopup
   }
 
   function loginWithRedirect(providerId: string) {
     if (import.meta.server || !apiBase.value)
       return
-    const directCallback = encodeURIComponent(window.location.href)
-    window.location.href = `${apiBase.value}/_allauth/browser/v1/auth/provider/redirect?provider=${providerId}&callback_url=${directCallback}&process=login`
+    window.location.href = providerRedirectUrl(providerId, window.location.href)
+  }
+
+  function providerRedirectUrl(providerId: string, callbackUrl: string): string {
+    const query = new URLSearchParams({
+      provider: providerId,
+      callback_url: callbackUrl,
+      process: 'login',
+    })
+    return `${apiBase.value}/_allauth/browser/v1/auth/provider/redirect?${query}`
   }
 
   async function requestMagicLink(email: string) {

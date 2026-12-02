@@ -1,11 +1,11 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { CommunityComment, CreateCommentPayload } from '../types/comment'
-import { computed, onMounted, toValue } from 'vue'
-import { useAsyncData, useState } from '#imports'
+import type { AsyncStatus, Awaitable } from '../utils/async-data'
+import { computed, toValue } from 'vue'
+import { useAsyncData } from '#imports'
 import { normalizeReactionSummary } from '../types/reaction'
+import { useActiveReady, withAwaitable } from '../utils/async-data'
 import { useCommunityApi } from './useCommunityApi'
-
-type AsyncStatus = 'idle' | 'pending' | 'success' | 'error'
 
 export interface UseCommunityCommentsApi {
   data: Ref<CommunityComment[]>
@@ -22,12 +22,7 @@ export interface UseCommunityCommentsApi {
   ensureActiveReady: () => Promise<void>
 }
 
-export type UseCommunityCommentsReturn = UseCommunityCommentsApi & {
-  then: (
-    onFulfilled: (value: UseCommunityCommentsApi) => unknown,
-    onRejected?: (reason: unknown) => unknown,
-  ) => Promise<unknown>
-}
+export type UseCommunityCommentsReturn = Awaitable<UseCommunityCommentsApi>
 
 function normalizeComment(comment: CommunityComment): CommunityComment {
   return {
@@ -37,25 +32,14 @@ function normalizeComment(comment: CommunityComment): CommunityComment {
   }
 }
 
-const readyPromises = new Map<string, Promise<void>>()
+const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 export function useCommunityComments(
   slug: MaybeRefOrGetter<string>,
 ): UseCommunityCommentsReturn {
-  const { apiFetch, getVisitorId, ensureVisitorId } = useCommunityApi()
+  const visitor = useCommunityApi()
+  const { apiFetch } = visitor
   const threadSlug = computed(() => toValue(slug))
-  const clientReady = useState<Record<string, boolean>>(
-    'community-comments-client-ready',
-    () => ({}),
-  )
-  const ssrHadVisitor = useState<Record<string, boolean>>(
-    'community-comments-ssr-visitor',
-    () => ({}),
-  )
-
-  if (import.meta.server && threadSlug.value && getVisitorId()) {
-    ssrHadVisitor.value = { ...ssrHadVisitor.value, [threadSlug.value]: true }
-  }
 
   const asyncData = useAsyncData(
     () => `community-comments:${threadSlug.value}`,
@@ -75,38 +59,10 @@ export function useCommunityComments(
   )
 
   const { data, pending, error, refresh, status } = asyncData
+  const ensureActiveReady = useActiveReady('comments', threadSlug, refresh, visitor)
 
-  async function ensureActiveReady() {
-    if (!import.meta.client)
-      return
-    const key = threadSlug.value
-    if (!key || clientReady.value[key])
-      return
-
-    ensureVisitorId()
-
-    if (ssrHadVisitor.value[key]) {
-      clientReady.value = { ...clientReady.value, [key]: true }
-      return
-    }
-
-    if (!readyPromises.has(key)) {
-      const run = refresh()
-        .catch(() => undefined)
-        .finally(() => {
-          clientReady.value = { ...clientReady.value, [key]: true }
-          readyPromises.delete(key)
-        })
-      readyPromises.set(key, run)
-    }
-    await readyPromises.get(key)
-  }
-
-  if (import.meta.client) {
-    onMounted(() => {
-      void ensureActiveReady()
-    })
-  }
+  // After a mutation, never reuse a fetch that started before it (`dedupe: 'defer'`).
+  const refetch = () => refresh({ dedupe: 'cancel' })
 
   async function postComment(payload: Omit<CreateCommentPayload, 'thread_slug'> & { thread_slug?: string }) {
     const body: CreateCommentPayload = {
@@ -115,29 +71,29 @@ export function useCommunityComments(
     }
     const created = await apiFetch<CommunityComment>('/api/comments/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify(body),
     })
-    await refresh()
+    await refetch()
     return created
   }
 
   async function updateComment(commentId: number, bodyMarkdown: string) {
     const updated = await apiFetch<CommunityComment>(`/api/comments/${commentId}/`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ body_markdown: bodyMarkdown }),
     })
-    await refresh()
+    await refetch()
     return updated
   }
 
   async function deleteComment(commentId: number) {
     await apiFetch<void>(`/api/comments/${commentId}/`, { method: 'DELETE' })
-    await refresh()
+    await refetch()
   }
 
-  const api = {
+  return withAwaitable<UseCommunityCommentsApi>({
     data,
     pending,
     error,
@@ -148,18 +104,5 @@ export function useCommunityComments(
     updateComment,
     deleteComment,
     ensureActiveReady,
-  }
-
-  // Awaitable for SSR blocking — must resolve to `api` (with methods), not the payload.
-  return {
-    ...api,
-    then(
-      onFulfilled: (value: UseCommunityCommentsApi) => unknown,
-      onRejected?: (reason: unknown) => unknown,
-    ) {
-      return Promise.resolve(asyncData as PromiseLike<unknown>)
-        .then(() => api)
-        .then(onFulfilled, onRejected)
-    },
-  } as UseCommunityCommentsReturn
+  }, asyncData)
 }

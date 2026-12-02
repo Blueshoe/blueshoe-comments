@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps<{
   challengeUrl: string
@@ -11,35 +11,56 @@ const emit = defineEmits<{
 }>()
 
 const host = ref<HTMLElement | null>(null)
+let widget: HTMLElement | null = null
+let unmounted = false
+
+function onVerified(event: Event) {
+  const payload = (event as CustomEvent<{ payload?: string }>).detail?.payload || ''
+  if (payload)
+    emit('verified', payload)
+}
+
+function onReset() {
+  emit('reset')
+}
+
+function syncChallengeUrl() {
+  if (!widget || !props.challengeUrl)
+    return
+  // Altcha 3.7+: prop/attribute is `challenge` (URL or inline JSON). `challengeurl` is gone.
+  widget.setAttribute('challenge', props.challengeUrl)
+  ;(widget as HTMLElement & { challenge?: string }).challenge = props.challengeUrl
+}
 
 onMounted(async () => {
-  if (import.meta.server)
+  await Promise.all([
+    import('altcha'),
+    import('altcha/altcha.css'),
+  ])
+  if (unmounted || !host.value)
     return
-  await import('altcha')
-  await import('altcha/altcha.css')
 
-  const el = document.createElement('altcha-widget')
-  el.setAttribute('challengeurl', props.challengeUrl)
+  widget = document.createElement('altcha-widget')
+  syncChallengeUrl()
   // Match Lit widget: solve in the background, no checkbox UI.
-  el.setAttribute('display', 'invisible')
-  el.setAttribute('auto', 'onload')
-  el.addEventListener('verified', ((event: CustomEvent) => {
-    const payload = (event.detail as { payload?: string })?.payload || ''
-    if (payload)
-      emit('verified', payload)
-  }) as EventListener)
-  el.addEventListener('reset', (() => emit('reset')) as EventListener)
-  host.value?.appendChild(el)
+  widget.setAttribute('display', 'invisible')
+  widget.setAttribute('auto', 'onload')
+  widget.addEventListener('verified', onVerified)
+  widget.addEventListener('reset', onReset)
+  host.value.appendChild(widget)
 })
 
+watch(() => props.challengeUrl, syncChallengeUrl)
+
 onBeforeUnmount(() => {
-  if (host.value)
-    host.value.innerHTML = ''
+  unmounted = true
+  widget?.removeEventListener('verified', onVerified)
+  widget?.removeEventListener('reset', onReset)
+  widget = null
+  host.value?.replaceChildren()
 })
 </script>
 
 <template>
-  <ClientOnly>
-    <div ref="host" class="community-altcha" />
-  </ClientOnly>
+  <div ref="host" class="community-altcha" />
 </template>

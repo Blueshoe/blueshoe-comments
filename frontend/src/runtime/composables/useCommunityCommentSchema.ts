@@ -2,8 +2,7 @@ import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 import type { CommunityComment } from '../types/comment'
 import type { BuildCommentSchemaOptions, CommentSchemaNode } from '../utils/structuredData'
 import { computed, toValue } from 'vue'
-import { useRequestURL } from '#imports'
-import { defineArticle, defineComment, useSchemaOrg } from '#schema-org/app'
+import { defineArticle, defineComment, useSchemaOrg, useSchemaPageUrl } from '#community/schema-org'
 import {
   countPublicComments,
   mapCommentsToSchemaNodes,
@@ -34,28 +33,20 @@ export function useCommunityCommentSchema(
   comments: MaybeRefOrGetter<CommunityComment[]>,
   options: MaybeRefOrGetter<UseCommunityCommentSchemaOptions> = {},
 ): UseCommunityCommentSchemaReturn {
-  const requestUrl = useRequestURL()
-
-  const resolvedOptions = computed(() => {
-    const opts = toValue(options) || {}
-    return {
-      pageUrl: opts.pageUrl || `${requestUrl.origin}${requestUrl.pathname}`,
-      inject: opts.inject !== false,
-    }
-  })
+  const schemaPageUrl = useSchemaPageUrl()
+  const resolvedOptions = computed(() => toValue(options) || {})
+  const commentList = computed(() => toValue(comments) || [])
 
   const nodes = computed(() =>
-    mapCommentsToSchemaNodes(toValue(comments) || [], {
-      pageUrl: resolvedOptions.value.pageUrl,
+    mapCommentsToSchemaNodes(commentList.value, {
+      pageUrl: resolvedOptions.value.pageUrl || schemaPageUrl.value,
     }),
   )
 
-  const commentCount = computed(() =>
-    countPublicComments(toValue(comments) || []),
-  )
+  const commentCount = computed(() => countPublicComments(commentList.value))
 
   useSchemaOrg(() => {
-    if (!resolvedOptions.value.inject || !nodes.value.length)
+    if (resolvedOptions.value.inject === false || !nodes.value.length)
       return []
 
     // Must be Article — webPageResolver never resolves `comment`, so nesting

@@ -18,16 +18,32 @@ export interface BuildCommentSchemaOptions {
   pageUrl?: string
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: '\'',
+}
+
+const ENTITY_RE = /&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi
+
+function fromCodePoint(code: number, fallback: string): string {
+  return Number.isInteger(code) && code > 0 && code <= 0x10FFFF
+    ? String.fromCodePoint(code)
+    : fallback
+}
+
+/** Single pass so `&amp;lt;` stays `&lt;` instead of being decoded twice. */
 function decodeEntities(text: string): string {
-  return text
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/g, '\'')
-    .replace(/&#x27;/gi, '\'')
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
+  return text.replace(ENTITY_RE, (match, dec?: string, hex?: string, name?: string) => {
+    if (dec)
+      return fromCodePoint(Number.parseInt(dec, 10), match)
+    if (hex)
+      return fromCodePoint(Number.parseInt(hex, 16), match)
+    return NAMED_ENTITIES[name!.toLowerCase()] ?? match
+  })
 }
 
 /** Strip tags for schema.org `text` (plain string, not HTML). */
@@ -40,14 +56,13 @@ export function htmlToPlainText(html: string): string {
       .replace(/<style[\s\S]*?<\/style>/gi, '')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/p>/gi, '\n\n')
-      .replace(/<\/div>/gi, '\n')
-      .replace(/<\/li>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
-      .replace(/\u00A0/g, ' ')
-      .replace(/[ \t]+\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim(),
+      .replace(/<\/(?:div|li)>/gi, '\n')
+      .replace(/<[^>]+>/g, ''),
   )
+    .replace(/\u00A0/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }
 
 function isPublicComment(comment: CommunityComment): boolean {

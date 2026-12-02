@@ -51,3 +51,29 @@ export function normalizeReactionSummary(
       .filter(kind => summary?.active?.includes(kind)),
   }
 }
+
+export type ReactionToggleAction = 'added' | 'removed'
+
+/** Apply one add/remove locally (optimistic UI / reconciling with the API result). */
+export function toggleReactionSummary(
+  summary: ReactionSummary | null | undefined,
+  kind: ReactionKind,
+  action: ReactionToggleAction,
+): ReactionSummary {
+  const counts = { ...summary?.counts }
+  let active = [
+    ...(summary?.active || []),
+  ]
+  if (action === 'added') {
+    counts[kind] = (counts[kind] || 0) + 1
+    if (!active.includes(kind))
+      active.push(kind)
+  }
+  else {
+    counts[kind] = Math.max(0, (counts[kind] || 1) - 1)
+    if (counts[kind] === 0)
+      delete counts[kind]
+    active = active.filter(k => k !== kind)
+  }
+  return normalizeReactionSummary({ counts, active })
+}

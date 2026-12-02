@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CommunityTranslateFn } from '../../i18n'
+import type { CommunityLocale, CommunityTranslateFn } from '../../i18n'
 import type { CommunityComment } from '../../types/comment'
 import type { ReactionKind } from '../../types/reaction'
 import { computed } from 'vue'
@@ -11,6 +11,7 @@ import CommentPendingNotice from './CommentPendingNotice.vue'
 const props = defineProps<{
   comment: CommunityComment
   t: CommunityTranslateFn
+  locale?: CommunityLocale
   allowReply?: boolean
   activeReplyId?: number | null
 }>()
@@ -21,6 +22,8 @@ const emit = defineEmits<{
   delete: [comment: CommunityComment]
   reaction: [commentId: number, kind: ReactionKind]
 }>()
+
+const EMPTY_REACTIONS = { counts: {}, active: [] }
 
 const showReplyEditor = computed(() =>
   props.allowReply && props.activeReplyId != null && props.activeReplyId === props.comment.id,
@@ -44,6 +47,7 @@ const showReplyEditor = computed(() =>
           :team-badge="t('teamBadge')"
           :edited-label="t('editedLabel')"
           :t="t"
+          :locale="locale"
         />
         <CommentPendingNotice
           v-if="comment.status && comment.status !== 'approved'"
@@ -57,7 +61,7 @@ const showReplyEditor = computed(() =>
 
       <div v-if="comment.status === 'approved'" class="reactions-bar">
         <ReactionBar
-          :reactions="comment.reactions || { counts: {}, active: [] }"
+          :reactions="comment.reactions || EMPTY_REACTIONS"
           :add-label="t('addReaction')"
           align="start"
           @toggle="(kind) => emit('reaction', comment.id, kind)"
@@ -96,6 +100,7 @@ const showReplyEditor = computed(() =>
           :key="reply.id"
           :comment="reply"
           :t="t"
+          :locale="locale"
           :allow-reply="false"
           @reply="emit('reply', $event)"
           @edit="emit('edit', $event)"
