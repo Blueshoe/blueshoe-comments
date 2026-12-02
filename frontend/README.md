@@ -38,6 +38,7 @@ export default defineNuxtConfig({
   community: {
     apiBase: 'https://community.example.com',
     // authCallback: true // default — copies auth-callback.html into public/
+    // schemaOrg: true    // default — installs nuxt-schema-org when missing
   },
 })
 ```
@@ -161,6 +162,7 @@ For doc index / ToC cards, use `useCommunityReactionBatch` only.
 | `useCommunityComments(slug)`       | Load / mutate comments (`useAsyncData`)    |
 | `useCommunityReactions(slug)`      | Single-thread reactions + `toggleReaction` |
 | `useCommunityReactionBatch(slugs)` | ToC/teaser counts without `active`         |
+| `useCommunityCommentSchema(...)`   | `defineComment` via nuxt-schema-org (UGC)  |
 | `useCommunityAuth()`               | Session, providers, OAuth / magic link     |
 | `useCommunityConfig()`             | `apiBase`                                  |
 | `useCommunityTheme()`              | Theme from `app.config`                    |
@@ -170,10 +172,60 @@ For doc index / ToC cards, use `useCommunityReactionBatch` only.
 
 | Component            | Props                                             |
 | -------------------- | ------------------------------------------------- |
-| `CommunityComments`  | `thread-slug`, `comments` (initial/SSG data)      |
+| `CommunityComments`  | `thread-slug`, `comments` (initial/SSG data), optional `structured-data` / `page-url` |
 | `CommunityReactions` | `thread-slug`, `reactions` (`{ counts, active }`) |
 
 No teaser widget — ToC UI stays in the host app.
+
+### Structured data (nuxt-schema-org)
+
+Approved comments are registered with [`nuxt-schema-org`](https://nuxtseo.com/docs/schema-org/getting-started/introduction) via `defineComment`, nested under `Article.comment` / `commentCount` (merges onto the shared `#article` node). That keeps Google from treating orphan Comments as Discussion-Forum rich results, and lands in the static JSON-LD when you `nuxt generate`.
+
+The module installs `nuxt-schema-org` when missing. If the host already uses `@nuxtjs/seo` or `nuxt-schema-org`, nothing is duplicated. Disable with `community.schemaOrg: false`.
+
+```ts
+// nuxt.config.ts — optional; default is true
+export default defineNuxtConfig({
+  modules: ['@blueshoe/community-widget'],
+  community: {
+    apiBase: 'https://community.example.com',
+    schemaOrg: true,
+  },
+})
+```
+
+#### Who owns what
+
+| Concern | Owner |
+| --- | --- |
+| Page type (`Article` / `BlogPosting` / `NewsArticle` / `TechArticle`), headline, author, dates, image | **Host app** |
+| `comment` + `commentCount` (UGC) | **This module** |
+
+`BlogPosting` is the better fit for blog posts — but this widget only knows comments, not whether the page is a blog, doc, or news piece. Unhead has no separate `defineBlogPosting`; the host sets the subtype on `defineArticle`. Both sides merge on `#article`:
+
+```vue
+<script setup lang="ts">
+const slug = route.params.slug as string
+const { data: comments } = await useCommunityComments(slug)
+
+// Host owns the page schema (pick the subtype that matches the content)
+useSchemaOrg([
+  defineArticle({
+    '@type': 'BlogPosting', // or 'Article', 'TechArticle', …
+    headline: '…',
+    datePublished: '…',
+    author: { name: '…' },
+  }),
+])
+</script>
+
+<template>
+  <!-- Widget only patches comment / commentCount onto #article -->
+  <CommunityComments :thread-slug="slug" :comments="comments ?? []" />
+</template>
+```
+
+Only `approved` comments are included (`author`, `datePublished`, plain-text `text`, optional `dateModified` / `upvoteCount`, nested replies, `#comment-{id}` URLs).
 
 ### Types (shape)
 
@@ -203,9 +255,9 @@ If first-party cookies are awkward cross-subdomain, add a Nitro proxy in the **h
 
 ## Notes
 
-- Generate freezes public counts/HTML until the next build or a client `refresh()`.
+- Generate freezes public counts/HTML (and schema.org Comment nodes) until the next build or a client `refresh()`.
 - `active` reactions are visitor-specific — only for the interactive post widget, never for ToC batch data.
-- Peer dependency: `nuxt ^4`.
+- Peer dependency: `nuxt ^4.6` (required by `nuxt-schema-org`).
 
 ---
 

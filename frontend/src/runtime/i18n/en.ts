@@ -6,7 +6,7 @@ export const en = {
   discussionSubtitle: 'Join the conversation and share your thoughts.',
   commentCountSingular: '1 Comment',
   commentCountPlural: '{n} Comments',
-  teamBadge: 'Member',
+  teamBadge: 'Team Blueshoe',
   writeTab: 'Write',
   previewTab: 'Preview',
   switchToPreview: 'Switch to preview',

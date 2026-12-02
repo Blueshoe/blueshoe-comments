@@ -7,6 +7,8 @@ import {
   addPlugin,
   createResolver,
   defineNuxtModule,
+  hasNuxtModule,
+  installModule,
 } from '@nuxt/kit'
 import { defu } from 'defu'
 
@@ -15,6 +17,11 @@ export interface ModuleOptions {
   apiBase?: string
   /** Copy auth-callback.html into the host app public/ directory */
   authCallback?: boolean
+  /**
+   * Install / use `nuxt-schema-org` for Comment JSON-LD (default: true).
+   * No-op when the host already has `nuxt-schema-org` or `@nuxtjs/seo`.
+   */
+  schemaOrg?: boolean
 }
 
 const defaultTheme: CommunityThemeConfig = {
@@ -41,9 +48,17 @@ export default defineNuxtModule<ModuleOptions>({
   defaults: {
     apiBase: '',
     authCallback: true,
+    schemaOrg: true,
   },
   async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
+
+    if (options.schemaOrg !== false) {
+      const schemaOrgReady = hasNuxtModule('nuxt-schema-org')
+        || hasNuxtModule('@nuxtjs/seo')
+      if (!schemaOrgReady)
+        await installModule('nuxt-schema-org')
+    }
 
     nuxt.options.runtimeConfig.public.community = defu(
       nuxt.options.runtimeConfig.public.community as Record<string, unknown> | undefined,

@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useCommentDraft } from '../composables/useCommentDraft'
 import { useCommunityAuth } from '../composables/useCommunityAuth'
 import { useCommunityComments } from '../composables/useCommunityComments'
+import { useCommunityCommentSchema } from '../composables/useCommunityCommentSchema'
 import { useCommunityConfig } from '../composables/useCommunityConfig'
 import { useCommunityReactions } from '../composables/useCommunityReactions'
 import { useCommunityI18n } from '../i18n'
@@ -20,9 +21,17 @@ const props = withDefaults(defineProps<{
   comments?: CommunityComment[]
   lang?: string
   offline?: boolean
+  /**
+   * Register comments with nuxt-schema-org (default: true).
+   * Set false when the host calls `useCommunityCommentSchema` itself.
+   */
+  structuredData?: boolean
+  /** Absolute page URL for `#comment-{id}` anchors (defaults to current URL). */
+  pageUrl?: string
 }>(), {
   comments: () => [],
   offline: false,
+  structuredData: true,
 })
 
 const emit = defineEmits<{
@@ -93,6 +102,11 @@ const countLabel = computed(() =>
     ? t('commentCountSingular')
     : t('commentCountPlural', { n: totalCount.value }),
 )
+
+useCommunityCommentSchema(localComments, () => ({
+  inject: props.structuredData,
+  pageUrl: props.pageUrl,
+}))
 
 const challengeUrl = computed(() => `${apiBase.value}/api/captcha/challenge`)
 const canPostAsGuest = computed(() => !!altchaPayload.value && !isSubmitting.value)

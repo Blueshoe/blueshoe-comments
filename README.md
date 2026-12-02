@@ -55,6 +55,7 @@ Static site generators (Astro, Sphinx, Hugo, Next) are fast, secure, and peacefu
 ### ☕ Nuxt Frontend Module (`@blueshoe/community-widget`)
   - Nuxt 4 module with Vue components, typed composables, and SSG-friendly data loading.
   - Host apps fetch by slug (`useCommunityComments`, `useCommunityReactionBatch`); widgets stay presentational for `nuxt generate`.
+  - Comment structured data via `nuxt-schema-org` (`defineComment` / `useSchemaOrg`) for search engines / crawlers.
 
 ---
 
