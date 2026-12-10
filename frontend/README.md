@@ -183,7 +183,7 @@ Approved comments are registered with [`nuxt-schema-org`](https://nuxtseo.com/do
 
 When the host has neither `nuxt-schema-org` nor `@nuxtjs/seo`, the module declares `nuxt-schema-org` as a module dependency, so Nuxt installs it together with `nuxt-site-config`. Nothing is duplicated when one of those modules is already present. Disable with `community.schemaOrg: false` — the widget still renders, it just emits no JSON-LD.
 
-**Static / `nuxt generate` hosts:** comments often arrive after the HTML was prerendered (client remount fetch). With the default `schemaOrg.reactive: false`, production `useSchemaOrg()` is a **client no-op**, so those late comments never patch JSON-LD. Enable reactive on the host:
+**Static / `nuxt generate` hosts:** Comment JSON-LD is baked in at prerender time (when the comments API is reachable during `nuxt generate`). Do **not** set `schemaOrg.reactive: true` just for comments — the widget patches `#article` via `defineArticle({ comment })`, and a client re-resolve drops the host `author` / `image` that SSR already emitted. Rebuild (or ISR) when you need fresh comment markup in the graph.
 
 ```ts
 // nuxt.config.ts — optional; default is true
@@ -192,10 +192,6 @@ export default defineNuxtConfig({
   community: {
     apiBase: 'https://community.example.com',
     schemaOrg: true,
-  },
-  // Required so Comment nodes update after the client fetch on prerendered pages
-  schemaOrg: {
-    reactive: true,
   },
 })
 ```

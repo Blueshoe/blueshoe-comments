@@ -92,7 +92,11 @@ onMounted(() => {
   const draft = loadDraft()
   if (draft)
     commentBody.value = draft
-  void fetchAuth()
+  // Auth first, then refresh comments so `can_edit` matches the session.
+  void fetchAuth().then(() => {
+    if (currentUser.value)
+      void refresh()
+  })
 })
 
 watch(commentBody, (value) => {
@@ -296,14 +300,17 @@ function clearEditing() {
   isSavingEdit.value = false
 }
 
+function clearReply() {
+  activeReplyId.value = null
+  replyBody.value = ''
+  showAuthPicker.value = false
+}
+
 function clearStaleEditors() {
   if (editingId.value != null && !findComment(editingId.value))
     clearEditing()
-  if (activeReplyId.value != null && !findComment(activeReplyId.value)) {
-    activeReplyId.value = null
-    replyBody.value = ''
-    showAuthPicker.value = false
-  }
+  if (activeReplyId.value != null && !findComment(activeReplyId.value))
+    clearReply()
   if (pendingDeleteId.value != null && !findComment(pendingDeleteId.value))
     pendingDeleteId.value = null
 }
@@ -314,8 +321,10 @@ async function onDelete(comment: CommunityComment) {
     return
   }
   pendingDeleteId.value = null
+
   try {
     await deleteComment(comment.id)
+    // Only clear after success — a failed delete must keep open editors intact.
     clearStaleEditors()
     emitSynced()
   }
@@ -325,9 +334,7 @@ async function onDelete(comment: CommunityComment) {
 }
 
 function onEdit(comment: CommunityComment) {
-  activeReplyId.value = null
-  replyBody.value = ''
-  showAuthPicker.value = false
+  clearReply()
   pendingDeleteId.value = null
   editingId.value = comment.id
   editingBody.value = comment.raw_markdown || ''
@@ -447,9 +454,11 @@ async function onReaction(commentId: number, kind: ReactionKind) {
 function onReply(comment: CommunityComment) {
   clearEditing()
   pendingDeleteId.value = null
-  activeReplyId.value = activeReplyId.value === comment.id
-    ? null
-    : comment.id
+  if (activeReplyId.value === comment.id) {
+    clearReply()
+    return
+  }
+  activeReplyId.value = comment.id
   replyBody.value = ''
   showAuthPicker.value = false
 }

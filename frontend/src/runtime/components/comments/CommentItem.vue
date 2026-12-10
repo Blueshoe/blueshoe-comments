@@ -25,20 +25,18 @@ const emit = defineEmits<{
   reaction: [commentId: number, kind: ReactionKind]
 }>()
 
+defineSlots<{
+  'edit-editor'?: (props: { comment: CommunityComment }) => unknown
+  'reply-editor'?: (props: { comment: CommunityComment }) => unknown
+}>()
+
 const EMPTY_REACTIONS = { counts: {}, active: [] }
 
-const isEditing = computed(() =>
-  props.editingId != null && props.editingId === props.comment.id,
-)
-
-const isPendingDelete = computed(() =>
-  props.pendingDeleteId != null && props.pendingDeleteId === props.comment.id,
-)
-
+const isEditing = computed(() => props.editingId === props.comment.id)
+const isPendingDelete = computed(() => props.pendingDeleteId === props.comment.id)
 const showReplyEditor = computed(() =>
-  props.allowReply
+  !!props.allowReply
   && !isEditing.value
-  && props.activeReplyId != null
   && props.activeReplyId === props.comment.id,
 )
 </script>
@@ -128,8 +126,8 @@ const showReplyEditor = computed(() =>
           @delete="emit('delete', $event)"
           @reaction="(id, kind) => emit('reaction', id, kind)"
         >
-          <template #edit-editor="slotProps">
-            <slot name="edit-editor" v-bind="slotProps" />
+          <template #edit-editor>
+            <slot name="edit-editor" :comment="reply" />
           </template>
         </CommentItem>
       </div>
