@@ -11,7 +11,7 @@ export interface UseCommunityReactionsApi {
   data: Ref<ReactionSummary>
   pending: Ref<boolean>
   error: Ref<Error | null | undefined>
-  refresh: () => Promise<void>
+  refresh: (opts?: { dedupe?: 'cancel' | 'defer', cachedData?: unknown }) => Promise<void>
   status: Ref<AsyncStatus>
   reactions: Ref<ReactionSummary>
   toggleReaction: (

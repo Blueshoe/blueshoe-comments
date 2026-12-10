@@ -11,7 +11,7 @@ export interface UseCommunityReactionBatchApi {
   data: Ref<ReactionBatch>
   pending: Ref<boolean>
   error: Ref<Error | null | undefined>
-  refresh: () => Promise<void>
+  refresh: (opts?: { dedupe?: 'cancel' | 'defer', cachedData?: unknown }) => Promise<void>
   status: Ref<AsyncStatus>
   batch: Ref<ReactionBatch>
 }
@@ -79,6 +79,17 @@ export function useCommunityReactionBatch(
   )
 
   const { data, pending, error, refresh, status } = asyncData
+
+  // Prerender often freezes empty batch payloads; force one client refetch.
+  // Same hydration pitfall as useActiveReady — don't rely on onMounted alone.
+  if (import.meta.client) {
+    void Promise.resolve().then(() => {
+      void refresh({
+        dedupe: 'cancel',
+        cachedData: undefined,
+      })
+    })
+  }
 
   return withAwaitable<UseCommunityReactionBatchApi>({
     data,
