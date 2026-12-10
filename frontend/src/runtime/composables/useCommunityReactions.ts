@@ -4,7 +4,7 @@ import type { AsyncStatus, Awaitable } from '../utils/async-data'
 import { computed, toValue } from 'vue'
 import { useAsyncData } from '#imports'
 import { normalizeReactionSummary, toggleReactionSummary } from '../types/reaction'
-import { useActiveReady, withAwaitable } from '../utils/async-data'
+import { ensureClientSync, skipClientPayloadCache, useActiveReady, withAwaitable } from '../utils/async-data'
 import { useCommunityApi } from './useCommunityApi'
 
 export interface UseCommunityReactionsApi {
@@ -33,29 +33,59 @@ export function useCommunityReactions(
   const visitor = useCommunityApi()
   const { apiFetch } = visitor
   const threadSlug = computed(() => toValue(slug))
+  const asyncKey = computed(() => `community-reactions:${threadSlug.value}`)
+
+  async function fetchSummary(slugNow: string): Promise<ReactionSummary> {
+    if (!slugNow)
+      return emptySummary()
+    const summary = await apiFetch<ReactionSummary>(
+      `/api/reactions/?thread_slug=${encodeURIComponent(slugNow)}`,
+    )
+    return normalizeReactionSummary(summary)
+  }
 
   const asyncData = useAsyncData(
-    () => `community-reactions:${threadSlug.value}`,
-    async () => {
-      if (!threadSlug.value)
-        return emptySummary()
-      const summary = await apiFetch<ReactionSummary>(
-        `/api/reactions/?thread_slug=${encodeURIComponent(threadSlug.value)}`,
-      )
-      return normalizeReactionSummary(summary)
-    },
+    () => asyncKey.value,
+    async () => fetchSummary(threadSlug.value),
     {
       watch: [threadSlug],
       default: emptySummary,
       dedupe: 'defer',
+      server: false,
+      immediate: false,
+      getCachedData: skipClientPayloadCache,
     },
   )
 
   const { data, pending, error, refresh, status } = asyncData
-  const ensureActiveReady = useActiveReady('reactions', threadSlug, refresh, visitor)
+
+  async function syncFromNetwork() {
+    const slugNow = threadSlug.value
+    if (!slugNow)
+      return
+    await ensureClientSync(asyncKey.value, async () => {
+      visitor.ensureVisitorId()
+      const fresh = await fetchSummary(slugNow)
+      data.value = fresh
+      status.value = 'success'
+      error.value = null
+    })
+  }
+
+  const ensureActiveReady = useActiveReady('reactions', threadSlug, syncFromNetwork, visitor)
+
+  const ready = (async () => {
+    if (!import.meta.client || !threadSlug.value)
+      return
+    try {
+      await ensureActiveReady()
+    }
+    catch {
+      // Empty UI until onMounted retry.
+    }
+  })()
 
   async function toggleReaction(kind: ReactionKind, commentId: number | null = null) {
-    // Wait until visitor id + active state are known — prevents wrong optimistic counts.
     await ensureActiveReady()
 
     const isPageReaction = commentId === null
@@ -80,7 +110,12 @@ export function useCommunityReactions(
 
       if (isPageReaction && (res?.action === 'added' || res?.action === 'removed')) {
         data.value = toggleReactionSummary(snapshot, kind, res.action)
-        await refresh({ dedupe: 'cancel' })
+        // Force a fresh read after toggle (bypass sync dedupe cache).
+        visitor.ensureVisitorId()
+        const fresh = await fetchSummary(threadSlug.value)
+        data.value = fresh
+        status.value = 'success'
+        error.value = null
       }
 
       return res
@@ -101,5 +136,5 @@ export function useCommunityReactions(
     reactions: data,
     toggleReaction,
     ensureActiveReady,
-  }, asyncData)
+  }, ready)
 }

@@ -28,12 +28,20 @@ const {
 } = await useCommunityReactions(() => props.threadSlug)
 
 const empty: ReactionSummary = { counts: {}, active: [] }
-// Prefer host props until the shared asyncData has resolved — default `{}` is truthy
-// and would otherwise hide SSR/prop counts during the first paint / refresh.
+
+function hasCounts(summary: ReactionSummary | null | undefined) {
+  return Object.values(summary?.counts || {}).some(n => (n || 0) > 0)
+}
+
+// Keep last known counts while a client refetch is pending. Empty host props
+// (`{}` / `{ counts: {} }`) are truthy and used to win over fetched data during
+// refresh — that made pills vanish on reload.
 const local = computed<ReactionSummary>(() => {
-  if (status.value === 'success' && fetched.value)
+  if (fetched.value && (status.value === 'success' || hasCounts(fetched.value)))
     return fetched.value
-  return props.reactions || fetched.value || empty
+  if (hasCounts(props.reactions))
+    return props.reactions!
+  return fetched.value || props.reactions || empty
 })
 
 const total = computed(() =>

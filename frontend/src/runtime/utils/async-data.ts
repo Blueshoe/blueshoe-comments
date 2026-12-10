@@ -25,33 +25,55 @@ export function withAwaitable<T extends object>(api: T, ready: PromiseLike<unkno
 }
 
 const pendingReady = new Map<string, Promise<void>>()
+const clientSyncRuns = new Map<string, Promise<void>>()
 
 /**
- * Visitor-specific `active` state is only trustworthy once the client has a visitor id.
- * If SSR already sent one (cookie), the payload is correct; otherwise refetch once per slug.
+ * One awaitable network sync per key (shared across cards/widgets).
+ * Failed runs release the key so a later mount can retry.
  */
-type RefreshFn = (opts?: {
-  dedupe?: 'cancel' | 'defer'
-  cachedData?: unknown
-}) => Promise<void>
+export function ensureClientSync(key: string, sync: () => Promise<void>): Promise<void> {
+  if (!import.meta.client || !key)
+    return Promise.resolve()
 
+  let run = clientSyncRuns.get(key)
+  if (!run) {
+    run = sync().catch((err) => {
+      clientSyncRuns.delete(key)
+      throw err
+    })
+    clientSyncRuns.set(key, run)
+  }
+  return run
+}
+
+/**
+ * Never reuse Nuxt payload/prerender cache for engagement on the client.
+ * Empty defaults from `server: false` were treated as successful data and
+ * skipped the live fetch — reactions vanished after reload.
+ */
+export function skipClientPayloadCache(
+  key: string,
+  nuxtApp: { payload: { data: Record<string, unknown> } },
+) {
+  if (import.meta.client)
+    return undefined
+  return nuxtApp.payload.data[key]
+}
+
+/**
+ * Ensures a visitor id exists, then runs `syncFromNetwork` once per slug.
+ * Marks ready only after a successful sync so failures can retry.
+ */
 export function useActiveReady(
   namespace: 'comments' | 'reactions',
   threadSlug: Readonly<Ref<string>>,
-  refresh: RefreshFn,
+  syncFromNetwork: () => Promise<void>,
   visitor: { getVisitorId: () => string, ensureVisitorId: () => string },
 ): () => Promise<void> {
   const clientReady = useState<Record<string, boolean>>(
     `community-${namespace}-client-ready`,
     () => ({}),
   )
-  const ssrHadVisitor = useState<Record<string, boolean>>(
-    `community-${namespace}-ssr-visitor`,
-    () => ({}),
-  )
-
-  if (import.meta.server && threadSlug.value && visitor.getVisitorId())
-    ssrHadVisitor.value = { ...ssrHadVisitor.value, [threadSlug.value]: true }
 
   function markReady(slug: string) {
     clientReady.value = { ...clientReady.value, [slug]: true }
@@ -66,24 +88,14 @@ export function useActiveReady(
 
     visitor.ensureVisitorId()
 
-    if (ssrHadVisitor.value[slug]) {
-      markReady(slug)
-      return
-    }
-
     const key = `${namespace}:${slug}`
     let run = pendingReady.get(key)
     if (!run) {
-      // Force a network fetch: prerendered payload is often undefined/empty
-      // defaults, and during hydration getCachedData would return that and
-      // skip the request. `cachedData: undefined` still counts as provided.
-      run = refresh({
-        dedupe: 'cancel',
-        cachedData: undefined,
-      })
-        .catch(() => undefined)
-        .finally(() => {
+      run = syncFromNetwork()
+        .then(() => {
           markReady(slug)
+        })
+        .finally(() => {
           pendingReady.delete(key)
         })
       pendingReady.set(key, run)
@@ -92,13 +104,9 @@ export function useActiveReady(
   }
 
   if (import.meta.client) {
-    // onMounted alone is not enough: Vue skips onMounted registration while
-    // the SSR flag is set, and async setup of prerendered pages runs in that
-    // window — so production static pages never refreshed counts/active.
     onMounted(() => {
-      void ensureActiveReady()
+      void ensureActiveReady().catch(() => undefined)
     })
-    void Promise.resolve().then(() => ensureActiveReady())
   }
 
   return ensureActiveReady

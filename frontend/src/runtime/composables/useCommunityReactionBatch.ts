@@ -4,7 +4,7 @@ import type { AsyncStatus, Awaitable } from '../utils/async-data'
 import { computed, toValue } from 'vue'
 import { useAsyncData } from '#imports'
 import { normalizeReactionCounts } from '../types/reaction'
-import { withAwaitable } from '../utils/async-data'
+import { ensureClientSync, skipClientPayloadCache, withAwaitable } from '../utils/async-data'
 import { useCommunityApi } from './useCommunityApi'
 
 export interface UseCommunityReactionBatchApi {
@@ -35,9 +35,22 @@ function toTeaser(raw: RawTeaser): ReactionTeaser {
   }
 }
 
+function buildBatch(
+  slugs: string[],
+  raw: Record<string, RawTeaser> | null | undefined,
+): ReactionBatch {
+  const batch: ReactionBatch = {}
+  for (const slug of slugs) {
+    batch[slug] = raw?.[slug]
+      ? toTeaser(raw[slug])
+      : { comment_count: 0, reactions: {} }
+  }
+  return batch
+}
+
 /**
  * Batch teaser data for ToC / blog cards.
- * Strips visitor-specific `active_reactions` — host app owns presentation.
+ * Client-only live fetch — never trust generate/hydration payload for counts.
  */
 export function useCommunityReactionBatch(
   slugs: MaybeRefOrGetter<string[] | string>,
@@ -54,42 +67,49 @@ export function useCommunityReactionBatch(
     return list.map(s => s.trim()).filter(Boolean).slice(0, 100)
   })
 
-  const asyncData = useAsyncData(
-    () => `community-reactions-batch:${stableKey(normalized.value)}`,
-    async () => {
-      if (normalized.value.length === 0)
-        return {} as ReactionBatch
-      const qs = encodeURIComponent(normalized.value.join(','))
-      const raw = await apiFetch<Record<string, RawTeaser>>(`/api/reactions/batch/?thread_slug=${qs}`)
+  const asyncKey = computed(() => `community-reactions-batch:${stableKey(normalized.value)}`)
 
-      const batch: ReactionBatch = {}
-      // Keep host slug order (not API object-key order).
-      for (const slug of normalized.value) {
-        batch[slug] = raw?.[slug]
-          ? toTeaser(raw[slug])
-          : { comment_count: 0, reactions: {} }
-      }
-      return batch
-    },
+  async function fetchBatch(slugsNow: string[]): Promise<ReactionBatch> {
+    if (slugsNow.length === 0)
+      return {}
+    const qs = encodeURIComponent(slugsNow.join(','))
+    const raw = await apiFetch<Record<string, RawTeaser>>(`/api/reactions/batch/?thread_slug=${qs}`)
+    return buildBatch(slugsNow, raw)
+  }
+
+  const asyncData = useAsyncData(
+    () => asyncKey.value,
+    async () => fetchBatch(normalized.value),
     {
       watch: [normalized],
       default: () => ({} as ReactionBatch),
       dedupe: 'defer',
+      server: false,
+      immediate: false,
+      getCachedData: skipClientPayloadCache,
     },
   )
 
   const { data, pending, error, refresh, status } = asyncData
 
-  // Prerender often freezes empty batch payloads; force one client refetch.
-  // Same hydration pitfall as useActiveReady — don't rely on onMounted alone.
-  if (import.meta.client) {
-    void Promise.resolve().then(() => {
-      void refresh({
-        dedupe: 'cancel',
-        cachedData: undefined,
+  const ready = (async () => {
+    if (!import.meta.client)
+      return
+    const slugsNow = [...normalized.value]
+    if (slugsNow.length === 0)
+      return
+    try {
+      await ensureClientSync(asyncKey.value, async () => {
+        const fresh = await fetchBatch(slugsNow)
+        data.value = fresh
+        status.value = 'success'
+        error.value = null
       })
-    })
-  }
+    }
+    catch {
+      // Leave empty; onMounted/navigation can retry after key release.
+    }
+  })()
 
   return withAwaitable<UseCommunityReactionBatchApi>({
     data,
@@ -98,5 +118,5 @@ export function useCommunityReactionBatch(
     refresh,
     status,
     batch: data,
-  }, asyncData)
+  }, ready)
 }

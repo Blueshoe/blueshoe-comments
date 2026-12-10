@@ -41,16 +41,18 @@ export function useCommunityComments(
   const { apiFetch } = visitor
   const threadSlug = computed(() => toValue(slug))
 
+  async function fetchComments(slugNow: string): Promise<CommunityComment[]> {
+    if (!slugNow)
+      return []
+    const list = await apiFetch<CommunityComment[]>(
+      `/api/comments/?thread_slug=${encodeURIComponent(slugNow)}`,
+    )
+    return (list || []).map(normalizeComment)
+  }
+
   const asyncData = useAsyncData(
     () => `community-comments:${threadSlug.value}`,
-    async () => {
-      if (!threadSlug.value)
-        return [] as CommunityComment[]
-      const list = await apiFetch<CommunityComment[]>(
-        `/api/comments/?thread_slug=${encodeURIComponent(threadSlug.value)}`,
-      )
-      return (list || []).map(normalizeComment)
-    },
+    async () => fetchComments(threadSlug.value),
     {
       watch: [threadSlug],
       default: () => [] as CommunityComment[],
@@ -59,10 +61,23 @@ export function useCommunityComments(
   )
 
   const { data, pending, error, refresh, status } = asyncData
-  const ensureActiveReady = useActiveReady('comments', threadSlug, refresh, visitor)
 
-  // After a mutation, never reuse a fetch that started before it (`dedupe: 'defer'`).
-  const refetch = () => refresh({ dedupe: 'cancel' })
+  async function syncFromNetwork() {
+    const slugNow = threadSlug.value
+    if (!slugNow)
+      return
+    visitor.ensureVisitorId()
+    const fresh = await fetchComments(slugNow)
+    data.value = fresh
+    status.value = 'success'
+    error.value = null
+  }
+
+  const ensureActiveReady = useActiveReady('comments', threadSlug, syncFromNetwork, visitor)
+
+  async function refetch() {
+    await syncFromNetwork()
+  }
 
   async function postComment(payload: Omit<CreateCommentPayload, 'thread_slug'> & { thread_slug?: string }) {
     const body: CreateCommentPayload = {
