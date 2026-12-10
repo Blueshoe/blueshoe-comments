@@ -82,6 +82,14 @@ def test_moderate_comment_spam(mock_genai_client, monkeypatch):
 
 @pytest.mark.django_db
 class TestCommentsAPI:
+    @pytest.fixture(autouse=True)
+    def setup_cache(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        yield
+        cache.clear()
+
     def test_list_comments(self, client):
         author = User.objects.create_user(username="dev", email="dev@blueshoe.de")
         c1 = Comment.objects.create(
@@ -176,6 +184,30 @@ class TestCommentsAPI:
         )
         assert res.status_code == 400
         assert "exceeds 5000 characters" in res.json()["error"]
+
+    def test_create_comment_rate_limiting(self, client):
+        user = User.objects.create_user(username="flooder", email="flooder@test.com")
+        client.force_login(user)
+
+        # 5 comments succeed within the limit
+        for i in range(5):
+            res = client.post(
+                "/api/comments/",
+                data={"thread_slug": "rate-limit-test", "body_markdown": f"Comment #{i}"},
+                content_type="application/json",
+                HTTP_HOST="blueshoe.de",
+            )
+            assert res.status_code == 201
+
+        # The 6th comment exceeds limit and returns 429
+        res_blocked = client.post(
+            "/api/comments/",
+            data={"thread_slug": "rate-limit-test", "body_markdown": "Comment #6 blocked"},
+            content_type="application/json",
+            HTTP_HOST="blueshoe.de",
+        )
+        assert res_blocked.status_code == 429
+        assert "Too many comments posted" in res_blocked.json()["error"]
 
     def test_create_comment_guest_without_altcha(self, client):
         res = client.post(
@@ -318,6 +350,51 @@ class TestCommentsAPI:
         res = client.delete(f"/api/comments/{comment.id}/", HTTP_HOST="blueshoe.de")
         assert res.status_code == 204
         assert not Comment.objects.filter(id=comment.id).exists()
+
+    def test_delete_comment_with_replies_soft_deletes_and_preserves_replies(self, client):
+        author1 = User.objects.create_user(username="del_author1", email="da1@test.com")
+        author2 = User.objects.create_user(username="del_author2", email="da2@test.com")
+
+        root = Comment.objects.create(
+            site_host="blueshoe.de",
+            thread_slug="post-threaded",
+            author=author1,
+            body_markdown="Root comment by author 1",
+            status="approved",
+        )
+        reply = Comment.objects.create(
+            site_host="blueshoe.de",
+            thread_slug="post-threaded",
+            parent=root,
+            author=author2,
+            body_markdown="Valuable reply by author 2",
+            status="approved",
+        )
+
+        # Author 1 deletes root comment
+        client.force_login(author1)
+        res = client.delete(f"/api/comments/{root.id}/", HTTP_HOST="blueshoe.de")
+        assert res.status_code == 204
+
+        # Root comment still exists as soft-deleted placeholder
+        root.refresh_from_db()
+        assert root.is_deleted_author is True
+        assert root.author is None
+        assert "[Dieser Kommentar wurde vom Autor gelöscht]" in root.body_markdown
+
+        # Reply is STILL INTACT and was NOT cascaded!
+        assert Comment.objects.filter(id=reply.id).exists()
+        reply.refresh_from_db()
+        assert reply.body_markdown == "Valuable reply by author 2"
+
+        # Now Author 2 deletes their reply (leaf comment)
+        client.force_login(author2)
+        res_reply = client.delete(f"/api/comments/{reply.id}/", HTTP_HOST="blueshoe.de")
+        assert res_reply.status_code == 204
+        assert not Comment.objects.filter(id=reply.id).exists()
+
+        # Since the soft-deleted root has no more replies, it should now be cleaned up!
+        assert not Comment.objects.filter(id=root.id).exists()
 
     def test_delete_comment_not_author(self, client):
         user1 = User.objects.create_user(username="bob", email="bob@test.com")
