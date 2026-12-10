@@ -1,6 +1,5 @@
 import type { Ref } from 'vue'
 import { onMounted } from 'vue'
-import { useState } from '#imports'
 
 export type AsyncStatus = 'idle' | 'pending' | 'success' | 'error'
 
@@ -28,8 +27,9 @@ const pendingReady = new Map<string, Promise<void>>()
 const clientSyncRuns = new Map<string, Promise<void>>()
 
 /**
- * One awaitable network sync per key (shared across cards/widgets).
- * Failed runs release the key so a later mount can retry.
+ * Deduplicate in-flight syncs only.
+ * Must not cache completed runs — SPA remounts clear useAsyncData while a
+ * resolved sync promise would skip re-fetch and leave empty reactions.
  */
 export function ensureClientSync(key: string, sync: () => Promise<void>): Promise<void> {
   if (!import.meta.client || !key)
@@ -37,9 +37,8 @@ export function ensureClientSync(key: string, sync: () => Promise<void>): Promis
 
   let run = clientSyncRuns.get(key)
   if (!run) {
-    run = sync().catch((err) => {
+    run = sync().finally(() => {
       clientSyncRuns.delete(key)
-      throw err
     })
     clientSyncRuns.set(key, run)
   }
@@ -48,8 +47,6 @@ export function ensureClientSync(key: string, sync: () => Promise<void>): Promis
 
 /**
  * Never reuse Nuxt payload/prerender cache for engagement on the client.
- * Empty defaults from `server: false` were treated as successful data and
- * skipped the live fetch — reactions vanished after reload.
  */
 export function skipClientPayloadCache(
   key: string,
@@ -61,8 +58,8 @@ export function skipClientPayloadCache(
 }
 
 /**
- * Ensures a visitor id exists, then runs `syncFromNetwork` once per slug.
- * Marks ready only after a successful sync so failures can retry.
+ * Ensures a visitor id exists, then syncs from network.
+ * Only dedupes concurrent callers — every new mount fetches again.
  */
 export function useActiveReady(
   namespace: 'comments' | 'reactions',
@@ -70,20 +67,11 @@ export function useActiveReady(
   syncFromNetwork: () => Promise<void>,
   visitor: { getVisitorId: () => string, ensureVisitorId: () => string },
 ): () => Promise<void> {
-  const clientReady = useState<Record<string, boolean>>(
-    `community-${namespace}-client-ready`,
-    () => ({}),
-  )
-
-  function markReady(slug: string) {
-    clientReady.value = { ...clientReady.value, [slug]: true }
-  }
-
   async function ensureActiveReady() {
     if (!import.meta.client)
       return
     const slug = threadSlug.value
-    if (!slug || clientReady.value[slug])
+    if (!slug)
       return
 
     visitor.ensureVisitorId()
@@ -91,13 +79,9 @@ export function useActiveReady(
     const key = `${namespace}:${slug}`
     let run = pendingReady.get(key)
     if (!run) {
-      run = syncFromNetwork()
-        .then(() => {
-          markReady(slug)
-        })
-        .finally(() => {
-          pendingReady.delete(key)
-        })
+      run = syncFromNetwork().finally(() => {
+        pendingReady.delete(key)
+      })
       pendingReady.set(key, run)
     }
     await run
