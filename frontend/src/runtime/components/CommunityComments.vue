@@ -83,6 +83,7 @@ const activeReplyId = ref<number | null>(null)
 const replyBody = ref('')
 const editingId = ref<number | null>(null)
 const editingBody = ref('')
+const isSavingEdit = ref(false)
 const actionError = ref('')
 const pendingDeleteId = ref<number | null>(null)
 const isOffline = computed(() => props.offline || !!commentsError.value)
@@ -292,6 +293,7 @@ async function submitReply(parentId: number) {
 function clearEditing() {
   editingId.value = null
   editingBody.value = ''
+  isSavingEdit.value = false
 }
 
 function clearStaleEditors() {
@@ -332,8 +334,9 @@ function onEdit(comment: CommunityComment) {
 }
 
 async function saveEdit() {
-  if (editingId.value == null || !editingBody.value.trim())
+  if (editingId.value == null || !editingBody.value.trim() || isSavingEdit.value)
     return
+  isSavingEdit.value = true
   try {
     await updateComment(editingId.value, editingBody.value)
     clearEditing()
@@ -341,6 +344,7 @@ async function saveEdit() {
   }
   catch (err) {
     reportError(err, 'Failed to save comment')
+    isSavingEdit.value = false
   }
 }
 
@@ -596,20 +600,26 @@ function onReply(comment: CommunityComment) {
               v-bind="editorLabels"
               :submit-label="t('saveRevisionBtn')"
               :submitting-label="t('savingRevisionBtn')"
+              :submitting="isSavingEdit"
               @submit="saveEdit"
             >
               <template #submit-wrap>
                 <div class="revision-actions">
-                  <button type="button" class="cancel-btn" @click="clearEditing">
+                  <button
+                    type="button"
+                    class="cancel-btn"
+                    :disabled="isSavingEdit"
+                    @click="clearEditing"
+                  >
                     {{ t('cancelRevisionBtn') }}
                   </button>
                   <button
                     type="button"
                     class="submit-btn"
-                    :disabled="!editingBody.trim()"
+                    :disabled="isSavingEdit || !editingBody.trim()"
                     @click="saveEdit"
                   >
-                    {{ t('saveRevisionBtn') }}
+                    {{ isSavingEdit ? t('savingRevisionBtn') : t('saveRevisionBtn') }}
                   </button>
                 </div>
               </template>

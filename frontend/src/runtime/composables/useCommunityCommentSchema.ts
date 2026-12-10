@@ -28,6 +28,10 @@ export interface UseCommunityCommentSchemaReturn {
  *
  * Nested under `Article.comment` (Unhead resolves that relation; `WebPage` does
  * not). Merges with the host `defineArticle` / BlogPosting via `#article`.
+ *
+ * Hosts using `nuxt generate` must set `schemaOrg.reactive: true` — otherwise
+ * production client calls to `useSchemaOrg()` are a no-op and comments loaded
+ * after mount never appear in the JSON-LD graph.
  */
 export function useCommunityCommentSchema(
   comments: MaybeRefOrGetter<CommunityComment[]>,

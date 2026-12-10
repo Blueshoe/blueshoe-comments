@@ -313,3 +313,8 @@
   background: #d1d5db;
   color: #111827;
 }
+
+.community-root .cancel-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
