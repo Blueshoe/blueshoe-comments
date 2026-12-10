@@ -25,6 +25,7 @@ export const de: Record<I18nKey, string> = {
   deleteBtn: 'Löschen',
   deletingBtn: 'Wird gelöscht...',
   deleteConfirm: 'Diesen Kommentar endgültig löschen?',
+  deleteConfirmBtn: 'Wirklich löschen',
   editBtn: 'Bearbeiten',
   editedLabel: 'editiert',
   replyBtn: 'Antworten',

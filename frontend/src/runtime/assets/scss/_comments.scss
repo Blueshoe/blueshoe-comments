@@ -189,6 +189,20 @@
   color: var(--community-accent, #2563eb);
 }
 
+.community-root .reply-action-btn.is-confirming-delete {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.community-root .reply-action-btn.is-confirming-delete:hover {
+  color: #b91c1c;
+}
+
+.community-root .inline-edit-box {
+  margin-top: 0.65rem;
+  border-radius: var(--community-radius, 8px);
+}
+
 /* 1-Level Replies Container */
 .community-root .replies-list {
   margin-top: 0.5rem;

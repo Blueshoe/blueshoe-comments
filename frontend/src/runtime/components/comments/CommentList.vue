@@ -9,6 +9,8 @@ defineProps<{
   t: CommunityTranslateFn
   locale?: CommunityLocale
   activeReplyId?: number | null
+  editingId?: number | null
+  pendingDeleteId?: number | null
 }>()
 
 defineEmits<{
@@ -29,6 +31,8 @@ defineEmits<{
       :locale="locale"
       :allow-reply="true"
       :active-reply-id="activeReplyId"
+      :editing-id="editingId"
+      :pending-delete-id="pendingDeleteId"
       @reply="$emit('reply', $event)"
       @edit="$emit('edit', $event)"
       @delete="$emit('delete', $event)"
@@ -36,6 +40,9 @@ defineEmits<{
     >
       <template #reply-editor="slotProps">
         <slot name="reply-editor" v-bind="slotProps" />
+      </template>
+      <template #edit-editor="slotProps">
+        <slot name="edit-editor" v-bind="slotProps" />
       </template>
     </CommentItem>
   </div>

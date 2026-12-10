@@ -23,6 +23,7 @@ export const en = {
   deleteBtn: 'Delete',
   deletingBtn: 'Deleting...',
   deleteConfirm: 'Delete this comment permanently?',
+  deleteConfirmBtn: 'Confirm delete',
   editBtn: 'Edit',
   editedLabel: 'edited',
   replyBtn: 'Reply',

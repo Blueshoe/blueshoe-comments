@@ -14,6 +14,8 @@ const props = defineProps<{
   locale?: CommunityLocale
   allowReply?: boolean
   activeReplyId?: number | null
+  editingId?: number | null
+  pendingDeleteId?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -25,8 +27,19 @@ const emit = defineEmits<{
 
 const EMPTY_REACTIONS = { counts: {}, active: [] }
 
+const isEditing = computed(() =>
+  props.editingId != null && props.editingId === props.comment.id,
+)
+
+const isPendingDelete = computed(() =>
+  props.pendingDeleteId != null && props.pendingDeleteId === props.comment.id,
+)
+
 const showReplyEditor = computed(() =>
-  props.allowReply && props.activeReplyId != null && props.activeReplyId === props.comment.id,
+  props.allowReply
+  && !isEditing.value
+  && props.activeReplyId != null
+  && props.activeReplyId === props.comment.id,
 )
 </script>
 
@@ -56,10 +69,13 @@ const showReplyEditor = computed(() =>
           :reason-label="t('assessmentReasonLabel')"
           :reason="comment.moderation_reason"
         />
-        <div class="comment-body" v-html="comment.body_html" />
+        <div v-if="!isEditing" class="comment-body" v-html="comment.body_html" />
+        <div v-else class="inline-reply-box inline-edit-box">
+          <slot name="edit-editor" :comment="comment" />
+        </div>
       </div>
 
-      <div v-if="comment.status === 'approved'" class="reactions-bar">
+      <div v-if="comment.status === 'approved' && !isEditing" class="reactions-bar">
         <ReactionBar
           :reactions="comment.reactions || EMPTY_REACTIONS"
           :add-label="t('addReaction')"
@@ -84,9 +100,12 @@ const showReplyEditor = computed(() =>
           v-if="comment.can_edit"
           type="button"
           class="reply-action-btn"
+          :class="{ 'is-confirming-delete': isPendingDelete }"
+          :aria-pressed="isPendingDelete"
+          :title="isPendingDelete ? t('deleteConfirm') : undefined"
           @click="emit('delete', comment)"
         >
-          {{ t('deleteBtn') }}
+          {{ isPendingDelete ? t('deleteConfirmBtn') : t('deleteBtn') }}
         </button>
       </div>
 
@@ -102,11 +121,17 @@ const showReplyEditor = computed(() =>
           :t="t"
           :locale="locale"
           :allow-reply="false"
+          :editing-id="editingId"
+          :pending-delete-id="pendingDeleteId"
           @reply="emit('reply', $event)"
           @edit="emit('edit', $event)"
           @delete="emit('delete', $event)"
           @reaction="(id, kind) => emit('reaction', id, kind)"
-        />
+        >
+          <template #edit-editor="slotProps">
+            <slot name="edit-editor" v-bind="slotProps" />
+          </template>
+        </CommentItem>
       </div>
     </div>
   </div>

@@ -289,6 +289,23 @@ async function submitReply(parentId: number) {
   }
 }
 
+function clearEditing() {
+  editingId.value = null
+  editingBody.value = ''
+}
+
+function clearStaleEditors() {
+  if (editingId.value != null && !findComment(editingId.value))
+    clearEditing()
+  if (activeReplyId.value != null && !findComment(activeReplyId.value)) {
+    activeReplyId.value = null
+    replyBody.value = ''
+    showAuthPicker.value = false
+  }
+  if (pendingDeleteId.value != null && !findComment(pendingDeleteId.value))
+    pendingDeleteId.value = null
+}
+
 async function onDelete(comment: CommunityComment) {
   if (pendingDeleteId.value !== comment.id) {
     pendingDeleteId.value = comment.id
@@ -297,6 +314,7 @@ async function onDelete(comment: CommunityComment) {
   pendingDeleteId.value = null
   try {
     await deleteComment(comment.id)
+    clearStaleEditors()
     emitSynced()
   }
   catch (err) {
@@ -305,6 +323,10 @@ async function onDelete(comment: CommunityComment) {
 }
 
 function onEdit(comment: CommunityComment) {
+  activeReplyId.value = null
+  replyBody.value = ''
+  showAuthPicker.value = false
+  pendingDeleteId.value = null
   editingId.value = comment.id
   editingBody.value = comment.raw_markdown || ''
 }
@@ -314,8 +336,7 @@ async function saveEdit() {
     return
   try {
     await updateComment(editingId.value, editingBody.value)
-    editingId.value = null
-    editingBody.value = ''
+    clearEditing()
     emitSynced()
   }
   catch (err) {
@@ -420,6 +441,8 @@ async function onReaction(commentId: number, kind: ReactionKind) {
 }
 
 function onReply(comment: CommunityComment) {
+  clearEditing()
+  pendingDeleteId.value = null
   activeReplyId.value = activeReplyId.value === comment.id
     ? null
     : comment.id
@@ -442,12 +465,6 @@ function onReply(comment: CommunityComment) {
             {{ actionError }}
             <button type="button" class="logout-btn" @click="actionError = ''">
               ×
-            </button>
-          </p>
-          <p v-if="pendingDeleteId != null" class="widget-subtitle" role="status">
-            {{ t('deleteConfirm') }}
-            <button type="button" class="logout-btn" @click="pendingDeleteId = null">
-              {{ t('cancelBtn') }}
             </button>
           </p>
         </div>
@@ -526,6 +543,8 @@ function onReply(comment: CommunityComment) {
           :t="t"
           :locale="locale"
           :active-reply-id="activeReplyId"
+          :editing-id="editingId"
+          :pending-delete-id="pendingDeleteId"
           @reply="onReply"
           @edit="onEdit"
           @delete="onDelete"
@@ -570,29 +589,33 @@ function onReply(comment: CommunityComment) {
               </template>
             </MarkdownEditor>
           </template>
+          <template #edit-editor>
+            <MarkdownEditor
+              v-model="editingBody"
+              :placeholder="t('placeholder')"
+              v-bind="editorLabels"
+              :submit-label="t('saveRevisionBtn')"
+              :submitting-label="t('savingRevisionBtn')"
+              @submit="saveEdit"
+            >
+              <template #submit-wrap>
+                <div class="revision-actions">
+                  <button type="button" class="cancel-btn" @click="clearEditing">
+                    {{ t('cancelRevisionBtn') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="submit-btn"
+                    :disabled="!editingBody.trim()"
+                    @click="saveEdit"
+                  >
+                    {{ t('saveRevisionBtn') }}
+                  </button>
+                </div>
+              </template>
+            </MarkdownEditor>
+          </template>
         </CommentList>
-
-        <div v-if="editingId != null" class="revision-editor" style="margin-top: 0.75rem;">
-          <MarkdownEditor
-            v-model="editingBody"
-            :placeholder="t('placeholder')"
-            v-bind="editorLabels"
-            :submit-label="t('saveRevisionBtn')"
-            :submitting-label="t('savingRevisionBtn')"
-            @submit="saveEdit"
-          >
-            <template #submit-wrap>
-              <div class="revision-actions">
-                <button type="button" class="cancel-btn" @click="editingId = null">
-                  {{ t('cancelRevisionBtn') }}
-                </button>
-                <button type="button" class="submit-btn" @click="saveEdit">
-                  {{ t('saveRevisionBtn') }}
-                </button>
-              </div>
-            </template>
-          </MarkdownEditor>
-        </div>
       </div>
     </div>
 
