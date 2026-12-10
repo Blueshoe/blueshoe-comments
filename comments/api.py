@@ -215,8 +215,24 @@ def list_comments(request: HttpRequest, thread_slug: str):
     return response
 
 
-@router.post("/comments/", response={201: CommentOut, 400: dict})
+@router.post("/comments/", response={201: CommentOut, 400: dict, 429: dict})
 def create_comment(request: HttpRequest, payload: CreateCommentIn):
+    # 0. Anti-Flooding Rate Limiting: max comments per 60s per user / IP
+    actor_id = (
+        f"user:{request.user.id}"
+        if request.user.is_authenticated
+        else f"ip:{request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip() or request.META.get('REMOTE_ADDR', '')}"
+    )
+    rate_limit = getattr(settings, "COMMENT_RATE_LIMIT_PER_MINUTE", 5)
+    rate_key = f"comment_rate:{hashlib.sha256(actor_id.encode()).hexdigest()}"
+    recent_comments = cache.get(rate_key, 0)
+    if recent_comments >= rate_limit:
+        return Response(
+            {"error": "Too many comments posted. Please wait a minute before posting again."},
+            status=429,
+        )
+    cache.set(rate_key, recent_comments + 1, timeout=60)
+
     # 1. Honeypot check
     if payload.website:
         return Response({"error": "Spam detected"}, status=400)
@@ -336,7 +352,23 @@ def delete_comment(request: HttpRequest, comment_id: int):
     if not comment:
         return Response({"detail": "Comment not found or not authorized"}, status=404)
 
-    comment.delete()
+    if comment.replies.exists():
+        # Soft-delete: preserve discussion thread so replies from other users are not cascaded
+        comment.author = None
+        comment.is_deleted_author = True
+        comment.guest_name = ""
+        comment.body_markdown = "[Dieser Kommentar wurde vom Autor gelöscht]"
+        comment.notify_replies = False
+        comment.status = "approved"
+        comment.save()
+    else:
+        # Hard-delete: leaf comment has no replies, completely remove from database
+        parent = comment.parent
+        comment.delete()
+        # If the parent was a soft-deleted placeholder and has no more replies left, clean it up!
+        if parent and parent.is_deleted_author and not parent.replies.exists():
+            parent.delete()
+
     return HttpResponse(status=204)
 
 
