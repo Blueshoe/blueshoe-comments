@@ -66,7 +66,6 @@ class CommentAdmin(admin.ModelAdmin):
         "edited_at",
         "moderated_at",
         "moderated_by",
-        "created_at",
         "updated_at",
     )
     inlines = (CommentReplyInline,)
