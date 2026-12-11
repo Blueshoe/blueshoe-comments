@@ -28,6 +28,10 @@ export interface UseCommunityCommentSchemaReturn {
  *
  * Nested under `Article.comment` (Unhead resolves that relation; `WebPage` does
  * not). Merges with the host `defineArticle` / BlogPosting via `#article`.
+ *
+ * Relies on SSR / prerender: with `schemaOrg.reactive: false` (default),
+ * production client `useSchemaOrg()` is a no-op, which is what we want — a
+ * client re-resolve of `defineArticle({ comment })` would drop host author/image.
  */
 export function useCommunityCommentSchema(
   comments: MaybeRefOrGetter<CommunityComment[]>,

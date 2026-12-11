@@ -19,6 +19,11 @@ defineEmits<{
   delete: [comment: CommunityComment]
   reaction: [commentId: number, kind: ReactionKind]
 }>()
+
+defineSlots<{
+  'edit-editor'?: (props: { comment: CommunityComment }) => unknown
+  'reply-editor'?: (props: { comment: CommunityComment }) => unknown
+}>()
 </script>
 
 <template>
@@ -38,11 +43,11 @@ defineEmits<{
       @delete="$emit('delete', $event)"
       @reaction="(id, kind) => $emit('reaction', id, kind)"
     >
-      <template #reply-editor="slotProps">
-        <slot name="reply-editor" v-bind="slotProps" />
+      <template #reply-editor="{ comment: replyComment }">
+        <slot name="reply-editor" :comment="replyComment" />
       </template>
-      <template #edit-editor="slotProps">
-        <slot name="edit-editor" v-bind="slotProps" />
+      <template #edit-editor="{ comment: editComment }">
+        <slot name="edit-editor" :comment="editComment" />
       </template>
     </CommentItem>
   </div>
