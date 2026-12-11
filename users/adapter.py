@@ -16,8 +16,11 @@ class CustomAccountAdapter(DefaultAccountAdapter):
     """
 
     def is_safe_url(self, url: str) -> bool:
-        if super().is_safe_url(url):
-            return True
+        try:
+            if super().is_safe_url(url):
+                return True
+        except Exception:
+            pass
 
         if not url:
             return False
@@ -41,24 +44,62 @@ class CustomAccountAdapter(DefaultAccountAdapter):
         return False
 
     def get_login_redirect_url(self, request: HttpRequest) -> str:
-        url = request.session.get("next") or request.GET.get("next")
+        # 1. Prioritize explicitly requested safe redirect target
+        session = getattr(request, "session", {}) if request else {}
+        query = getattr(request, "GET", {}) if request else {}
+        url = session.get("next") or query.get("next") or query.get("callback_url")
         if url and self.is_safe_url(url):
             return url
-        return getattr(settings, "LOGIN_REDIRECT_URL", "https://www.blueshoe.io/auth-callback.html")
+
+        if not request:
+            return getattr(settings, "LOGIN_REDIRECT_URL", "https://www.blueshoe.io/auth-callback.html")
+
+        # 2. Derive frontend host generically from current backend community host
+        host = request.get_host().split(":")[0].lower()
+        proto = "http" if host in ("localhost", "127.0.0.1") else "https"
+
+        if host.startswith("community."):
+            base_domain = host.removeprefix("community.")
+            # blueshoe.de and blueshoe.io serve their main websites under www.
+            if base_domain in ("blueshoe.de", "blueshoe.io"):
+                frontend_host = f"www.{base_domain}"
+            else:
+                frontend_host = base_domain
+        elif host.startswith("comments."):
+            frontend_host = host.removeprefix("comments.")
+        elif host in ("blueshoe.de", "blueshoe.io"):
+            frontend_host = f"www.{host}"
+        else:
+            frontend_host = host
+
+        return f"{proto}://{frontend_host}/auth-callback.html"
 
 
 class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
     """
     Robust multi-tenant social app lookup matching request host without MultipleObjectsReturned,
-    and automatic placeholder email assignment for providers without email (such as X / Twitter).
+    and automatic account connection for verified emails and placeholder assignment for Twitter.
     """
 
     def pre_social_login(self, request: HttpRequest, sociallogin) -> None:
         """
-        Use confirmed_email from X if available; otherwise assign a deterministic
-        placeholder email so auto-signup succeeds without interrupting the login flow.
+        1. If user with verified email from OAuth (Google, GitHub, LinkedIn) already exists,
+           connect the social account to the existing user so login succeeds instead of conflicting.
+        2. If provider (X / Twitter) does not supply an email address, assign a deterministic placeholder.
         """
         from allauth.account.models import EmailAddress
+
+        # Auto-connect if an existing user has the same verified email
+        if not sociallogin.is_existing and sociallogin.email_addresses:
+            verified_emails = [e.email for e in sociallogin.email_addresses if e.verified]
+            if verified_emails:
+                from allauth.account.internal.userkit import filter_users_by_email
+
+                for email in verified_emails:
+                    existing_users = filter_users_by_email(email)
+                    if existing_users:
+                        sociallogin.connect(request, existing_users[0])
+                        return
 
         confirmed_email = sociallogin.account.extra_data.get("confirmed_email")
         if confirmed_email and not sociallogin.email_addresses and not sociallogin.user.email:
