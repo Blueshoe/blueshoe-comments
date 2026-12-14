@@ -248,6 +248,7 @@ EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="noreply@blueshoe.de")
+NOTIFY_STAFF_ON_NEW_COMMENTS = env.bool("NOTIFY_STAFF_ON_NEW_COMMENTS", default=True)
 
 # --- Anti-Spam & Rate Limiting ---
 COMMENT_RATE_LIMIT_PER_MINUTE = env.int("COMMENT_RATE_LIMIT_PER_MINUTE", default=5)

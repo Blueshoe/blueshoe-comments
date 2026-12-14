@@ -86,3 +86,60 @@ def send_moderation_pending_email(comment):
         page_url=live_url,
         fail_silently=True,
     )
+
+
+def send_staff_new_comment_notification(comment):
+    """
+    Sends an email notification to all active staff users when a new comment is posted.
+    Includes comment author, status (approved / pending review), reason, live URL,
+    and a direct deep-link into the Django Admin review interface.
+    """
+    from django.conf import settings
+
+    if not getattr(settings, "NOTIFY_STAFF_ON_NEW_COMMENTS", True):
+        return None
+
+    from django.contrib.auth import get_user_model
+
+    from users.mail import send_and_log_email
+    from users.models import EmailLog
+
+    User = get_user_model()
+    staff_emails = list(
+        User.objects.filter(is_staff=True, is_active=True).exclude(email="").values_list("email", flat=True).distinct()
+    )
+    if not staff_emails:
+        return None
+
+    author_name = (
+        comment.author.get_full_name() or comment.author.username if comment.author else (comment.guest_name or "Guest")
+    )
+    live_url = comment.get_absolute_url()
+    status_label = "Approved (Live)" if comment.status == "approved" else f"Pending Review ({comment.status})"
+    admin_url = f"https://{comment.site_host}/admin/comments/comment/{comment.id}/change/"
+
+    reason_block = f"Moderation Assessment:\n{comment.moderation_reason}\n\n" if comment.moderation_reason else ""
+
+    subject = f"[{comment.site_host}] New comment by {author_name} ({status_label})"
+    message = (
+        f"Hello Team,\n\n"
+        f"A new comment was submitted on {comment.site_host} ({comment.thread_slug}):\n\n"
+        f"Author: {author_name}\n"
+        f"Status: {status_label}\n\n"
+        f"{reason_block}"
+        f"Comment Content:\n{comment.body_markdown}\n\n"
+        f"View on site:\n{live_url}\n\n"
+        f"Review / Moderate in Django Admin:\n{admin_url}\n\n"
+        f"---\n"
+        f"Blueshoe Community Notification System\n"
+    )
+
+    return send_and_log_email(
+        subject=subject,
+        message=message,
+        recipient_list=staff_emails,
+        trigger=EmailLog.Trigger.STAFF_NEW_COMMENT,
+        site_host=comment.site_host or "",
+        page_url=live_url,
+        fail_silently=True,
+    )

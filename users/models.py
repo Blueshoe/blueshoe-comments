@@ -19,6 +19,7 @@ class EmailLog(models.Model):
         MAGIC_LINK = "magic_login_link", _("Magic Login Link")
         REPLY_NOTIFICATION = "reply_notification", _("Reply Notification")
         COMMENT_PENDING_REVIEW = "comment_pending_review", _("Comment Pending Review")
+        STAFF_NEW_COMMENT = "staff_new_comment", _("Staff New Comment Notification")
         SYSTEM = "system", _("System / General")
 
     class Status(models.TextChoices):

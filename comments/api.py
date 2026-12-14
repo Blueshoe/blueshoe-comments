@@ -15,7 +15,12 @@ from ninja.responses import Response
 from reactions.models import Reaction
 
 from .models import Comment
-from .notifications import send_moderation_pending_email, send_reply_notification, verify_unsubscribe_token
+from .notifications import (
+    send_moderation_pending_email,
+    send_reply_notification,
+    send_staff_new_comment_notification,
+    verify_unsubscribe_token,
+)
 from .utils import moderate_comment
 
 logger = logging.getLogger(__name__)
@@ -306,6 +311,9 @@ def create_comment(request: HttpRequest, payload: CreateCommentIn):
         send_reply_notification(parent, comment)
     elif mod_status == "pending" and author and author.email:
         send_moderation_pending_email(comment)
+
+    # 8. Notify all active staff members
+    send_staff_new_comment_notification(comment)
 
     serialized = _serialize_comment(comment, {comment.id: {"counts": {}, "active": []}}, current_user=author)
     return Response(serialized.model_dump(mode="json"), status=201)
