@@ -73,6 +73,7 @@ export default defineAppConfig({
       headingFont: '\'Oswald\', system-ui, sans-serif',
       headingFontWeight: 700,
       dark: {
+        accent: '#38bdf8',
         bg: '#0f172a',
         color: '#e2e8f0',
       },
@@ -82,6 +83,8 @@ export default defineAppConfig({
 ```
 
 If unset, colors fall back to Nuxt UI CSS variables when present (`--ui-primary`, `--ui-bg`, `--ui-text`), and **font inherits** from the surrounding page. `buttonFont` / `buttonFontWeight` only affect CTA buttons (`submit-btn` / `pill-btn`); leave them unset to keep the body font. `headingFont` / `headingFontWeight` style the discussion title and fall back to the button font when unset.
+
+Dark mode activates when the host sets `.dark` / `html.dark` (Nuxt Color Mode / Nuxt UI). Surfaces, borders, text, inputs, and popovers follow the semantic tokens; set `theme.dark.{accent,bg,color}` to brand the dark palette.
 
 ### 3. Blog index / ToC — batch data, your UI
 

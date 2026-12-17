@@ -110,7 +110,7 @@
 .community-root .widget-subtitle {
   margin: 0;
   font-size: 0.95rem;
-  color: #64748b;
+  color: var(--community-muted);
   line-height: 1.45;
 }
 
@@ -133,5 +133,5 @@
 .community-root .comments-count {
   font-size: 1.15rem;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--community-heading);
 }

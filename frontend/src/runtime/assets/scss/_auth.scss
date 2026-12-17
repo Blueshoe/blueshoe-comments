@@ -18,10 +18,10 @@
   z-index: 80;
   width: max-content;
   max-width: min(90vw, 320px);
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--community-bg);
+  border: 1px solid var(--community-border);
   border-radius: var(--community-radius, 8px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--community-shadow);
   padding: 0.7rem;
   display: flex;
   flex-direction: column;
@@ -35,16 +35,16 @@
   right: 22px;
   width: 12px;
   height: 12px;
-  background: #ffffff;
-  border-right: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--community-bg);
+  border-right: 1px solid var(--community-border);
+  border-bottom: 1px solid var(--community-border);
   transform: rotate(45deg);
 }
 
 .community-root .auth-picker-title {
   font-size: 0.8rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--community-muted);
   margin: 0;
 }
 
@@ -58,10 +58,10 @@
 .community-root .auth-provider-btn {
   width: 40px;
   height: 40px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--community-border);
   border-radius: var(--community-radius, 8px);
-  background: #ffffff;
-  color: #334155;
+  background: var(--community-bg);
+  color: var(--community-color);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -75,7 +75,7 @@
 .community-root .auth-provider-btn:hover,
 .community-root .auth-provider-btn.active {
   border-color: var(--community-accent, #3b82f6);
-  background: #e0f2fe;
+  background: color-mix(in srgb, var(--community-accent, #3b82f6) 14%, var(--community-bg));
   color: var(--community-accent, #3b82f6);
 }
 
@@ -88,10 +88,10 @@
 .community-root .auth-guest-btn {
   height: 40px;
   padding: 0 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--community-border);
   border-radius: var(--community-radius, 8px);
-  background: #ffffff;
-  color: #334155;
+  background: var(--community-bg);
+  color: var(--community-color);
   cursor: pointer;
   font-size: 0.85rem;
   font-weight: 600;
@@ -105,7 +105,7 @@
 .community-root .auth-guest-btn:hover,
 .community-root .auth-guest-btn.active {
   border-color: var(--community-accent, #3b82f6);
-  background: #e0f2fe;
+  background: color-mix(in srgb, var(--community-accent, #3b82f6) 14%, var(--community-bg));
   color: var(--community-accent, #3b82f6);
 }
 
@@ -114,7 +114,7 @@
   flex-direction: column;
   gap: 0.45rem;
   padding-top: 0.15rem;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--community-border);
   min-width: 220px;
 }
 
@@ -133,7 +133,7 @@
 .community-root .logout-btn {
   background: transparent;
   border: none;
-  color: #ef4444;
+  color: var(--community-danger);
   cursor: pointer;
   font-size: 0.8rem;
   text-decoration: underline;
@@ -142,12 +142,12 @@
 
 .community-root .popup-blocked-banner {
   width: 100%;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
+  background: var(--community-warning-bg);
+  border: 1px solid var(--community-warning-border);
   border-radius: var(--community-radius, 8px);
   padding: 0.5rem 0.75rem;
   font-size: 0.8rem;
-  color: #92400e;
+  color: var(--community-warning-color);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -164,7 +164,7 @@
 .community-root .redirect-fallback-btn {
   background: none;
   border: none;
-  color: #64748b;
+  color: var(--community-muted);
   font-size: 0.8rem;
   text-decoration: underline;
   cursor: pointer;
@@ -182,12 +182,14 @@
 
 .community-root .magic-email-input {
   padding: 0.35rem 0.6rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--community-border);
   border-radius: var(--community-radius, 8px);
   font-size: 0.85rem;
   flex: 1;
   min-width: 200px;
   max-width: 280px;
+  background: var(--community-bg);
+  color: var(--community-color);
 }
 
 .community-root .magic-email-input:focus {
@@ -197,7 +199,7 @@
 
 .community-root .magic-send-btn {
   background: var(--community-accent, #3b82f6);
-  color: #ffffff;
+  color: var(--community-on-accent);
   border: none;
   border-radius: var(--community-radius, 8px);
   padding: 0.35rem 0.75rem;
@@ -208,7 +210,7 @@
 }
 
 .community-root .magic-send-btn:hover {
-  background: #1d4ed8;
+  background: color-mix(in srgb, var(--community-accent, #3b82f6) 75%, var(--community-heading));
 }
 
 .community-root .magic-send-btn:disabled {
@@ -219,7 +221,7 @@
 .community-root .magic-cancel-btn {
   background: transparent;
   border: none;
-  color: #64748b;
+  color: var(--community-muted);
   cursor: pointer;
   font-size: 0.85rem;
   padding: 2px 6px;
@@ -227,12 +229,12 @@
 
 .community-root .magic-sent-banner {
   width: 100%;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
+  background: var(--community-success-bg);
+  border: 1px solid var(--community-success-border);
   border-radius: var(--community-radius, 8px);
   padding: 0.4rem 0.75rem;
   font-size: 0.85rem;
-  color: #065f46;
+  color: var(--community-success-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -243,21 +245,21 @@
 .community-root .close-banner-btn {
   background: transparent;
   border: none;
-  color: #065f46;
+  color: var(--community-success-color);
   font-weight: 700;
   cursor: pointer;
   padding: 0 4px;
 }
 
 .community-root .pending-review-box {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-left: 4px solid #92400e;
+  background: var(--community-warning-bg);
+  border: 1px solid var(--community-warning-border);
+  border-left: 4px solid var(--community-warning-color);
   border-radius: var(--community-radius, 8px);
   padding: 0.65rem 0.85rem;
   margin-bottom: 0.75rem;
   font-size: 0.85rem;
-  color: #92400e;
+  color: var(--community-warning-color);
 }
 
 .community-root .pending-review-header {
@@ -273,12 +275,12 @@
 .community-root .pending-review-reason {
   margin: 0.35rem 0 0.6rem;
   font-size: 0.85rem;
-  color: #92400e;
+  color: var(--community-warning-color);
   line-height: 1.45;
-  background: rgba(254, 243, 199, 0.6);
+  background: var(--community-warning-soft);
   padding: 0.4rem 0.6rem;
   border-radius: var(--community-radius, 8px);
-  border: 1px dashed #fde68a;
+  border: 1px dashed var(--community-warning-border);
 }
 
 .community-root .owner-actions {
@@ -290,7 +292,7 @@
 
 .community-root .revise-btn {
   background: #f59e0b;
-  color: #ffffff;
+  color: var(--community-on-accent);
   border: none;
   border-radius: var(--community-radius, 8px);
   padding: 3px 10px;
@@ -309,8 +311,8 @@
 
 .community-root .delete-btn {
   background: transparent;
-  color: #dc2626;
-  border: 1px solid #fca5a5;
+  color: var(--community-danger);
+  border: 1px solid var(--community-danger-border);
   border-radius: var(--community-radius, 8px);
   padding: 3px 10px;
   font-size: 0.8rem;
@@ -325,8 +327,8 @@
 }
 
 .community-root .delete-btn:hover:not(:disabled) {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--community-danger-soft);
+  color: var(--community-danger-hover);
 }
 
 .community-root .delete-btn:disabled {

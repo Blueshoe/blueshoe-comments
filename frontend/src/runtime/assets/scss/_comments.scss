@@ -20,15 +20,15 @@
 }
 
 .community-root .comment-card {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--community-border);
   border-radius: 0 var(--community-radius, 8px) var(--community-radius, 8px) var(--community-radius, 8px);
   padding: 0.9rem 1rem;
-  background: #ffffff;
+  background: var(--community-bg);
 }
 
 .community-root .comment-row.is-reply .comment-card {
-  background: #f8fafc;
-  border-color: #e8eef5;
+  background: var(--community-surface);
+  border-color: var(--community-border);
 }
 
 .community-root .comment-header {
@@ -43,7 +43,7 @@
 .community-root .comment-author {
   font-size: 1.05rem;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--community-heading);
 }
 
 .community-root .comment-header-spacer {
@@ -53,7 +53,7 @@
 
 .community-root .team-badge {
   background: var(--community-accent, #3b82f6);
-  color: #ffffff;
+  color: var(--community-on-accent);
   padding: 1px 6px;
   border-radius: var(--community-radius, 8px);
   font-size: 0.75rem;
@@ -61,7 +61,7 @@
 }
 
 .community-root .comment-date {
-  color: #94a3b8;
+  color: var(--community-muted);
   font-size: 0.8rem;
   white-space: nowrap;
 }
@@ -85,8 +85,8 @@
 }
 
 .community-root .comment-body pre {
-  background: #0f172a;
-  color: #f8fafc;
+  background: var(--community-pre-bg);
+  color: var(--community-pre-color);
   padding: 0.85rem 1.1rem;
   border-radius: var(--community-radius, 8px);
   overflow-x: auto;
@@ -96,7 +96,7 @@
   margin: 0.65rem 0;
   white-space: pre;
   tab-size: 4;
-  border: 1px solid #1e293b;
+  border: 1px solid var(--community-pre-border);
 }
 
 .community-root .comment-body pre code {
@@ -110,21 +110,21 @@
 }
 
 .community-root .comment-body code {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--community-code-bg);
+  color: var(--community-code-color);
   padding: 2px 6px;
   border-radius: var(--community-radius, 8px);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
   font-size: 0.88em;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--community-border);
   white-space: pre-wrap;
 }
 
 .community-root .comment-body blockquote {
-  border-left: 3px solid #cbd5e1;
+  border-left: 3px solid var(--community-border);
   padding-left: 0.75rem;
   margin: 0.5rem 0;
-  color: #64748b;
+  color: var(--community-muted);
   font-style: italic;
 }
 
@@ -144,7 +144,7 @@
 }
 
 .community-root .comment-body a:hover {
-  color: #1d4ed8;
+  color: color-mix(in srgb, var(--community-accent, #3b82f6) 75%, var(--community-heading));
 }
 
 /* Comment Reactions Bar */
@@ -164,7 +164,7 @@
 .community-root .reactions-sep {
   width: 1px;
   height: 16px;
-  background: #d1d5db;
+  background: var(--community-border);
   margin: 0 0.15rem;
   flex-shrink: 0;
 }
@@ -172,7 +172,7 @@
 .community-root .reply-action-btn {
   background: transparent;
   border: none;
-  color: #64748b;
+  color: var(--community-muted);
   font-size: 0.78rem;
   font-weight: 500;
   cursor: pointer;
@@ -190,12 +190,12 @@
 }
 
 .community-root .reply-action-btn.is-confirming-delete {
-  color: #dc2626;
+  color: var(--community-danger);
   font-weight: 600;
 }
 
 .community-root .reply-action-btn.is-confirming-delete:hover {
-  color: #b91c1c;
+  color: var(--community-danger-hover);
 }
 
 .community-root .inline-edit-box {
@@ -216,8 +216,8 @@
 .community-root .inline-reply-box {
   margin-top: 0.15rem;
   padding: 0;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--community-bg);
+  border: 1px solid var(--community-border);
   border-radius: 0 var(--community-radius, 8px) var(--community-radius, 8px) var(--community-radius, 8px);
   display: flex;
   flex-direction: column;
@@ -240,7 +240,7 @@
   margin: 0;
   padding: 0.65rem 0.85rem 0;
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--community-muted);
 }
 
 .community-root .inline-reply-box .editor-toolbar {
@@ -257,7 +257,8 @@
   font-family: inherit;
   font-size: 0.9rem;
   resize: vertical;
-  background: #ffffff;
+  background: var(--community-bg);
+  color: var(--community-color);
 }
 
 .community-root .reply-preview {
@@ -265,7 +266,8 @@
   padding: 0.75rem 0.85rem;
   font-size: 0.9rem;
   line-height: 1.6;
-  background: #ffffff;
+  background: var(--community-bg);
+  color: var(--community-color);
 }
 
 .community-root .reply-footer {
@@ -275,9 +277,9 @@
   flex-wrap: wrap;
   gap: 0.6rem;
   padding: 0.45rem 0.65rem;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--community-border);
   border-radius: 0 0 var(--community-radius, 8px) var(--community-radius, 8px);
-  background: #ffffff;
+  background: var(--community-bg);
   overflow: visible;
   position: relative;
   z-index: 2;
@@ -299,19 +301,19 @@
 }
 
 .community-root .cancel-btn {
-  background: #e5e7eb;
+  background: var(--community-surface-hover);
   border: none;
   border-radius: var(--community-radius, 8px);
   padding: 0.45rem 1rem;
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  color: #111827;
+  color: var(--community-heading);
 }
 
 .community-root .cancel-btn:hover {
-  background: #d1d5db;
-  color: #111827;
+  background: var(--community-border);
+  color: var(--community-heading);
 }
 
 .community-root .cancel-btn:disabled {

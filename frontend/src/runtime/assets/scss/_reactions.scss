@@ -9,7 +9,7 @@
 
 .community-root .page-reactions-summary {
   font-size: 0.8rem;
-  color: #64748b;
+  color: var(--community-muted);
   font-weight: 500;
 }
 
@@ -31,8 +31,8 @@
 .community-root .page-reaction-pill {
   box-sizing: border-box;
   height: 28px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
+  border: 1px solid var(--community-border);
+  background: var(--community-bg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -47,14 +47,14 @@
   width: 28px;
   padding: 0;
   border-radius: 50%;
-  color: #64748b;
+  color: var(--community-muted);
 }
 
 .community-root .page-reaction-trigger:hover,
 .community-root .page-reaction-trigger[aria-expanded='true'] {
   border-color: var(--community-accent, #0284c7);
   color: var(--community-accent, #0284c7);
-  background: color-mix(in srgb, var(--community-accent, #0284c7) 12%, #ffffff);
+  background: color-mix(in srgb, var(--community-accent, #0284c7) 12%, var(--community-bg));
 }
 
 .community-root .page-reaction-trigger svg {
@@ -67,32 +67,32 @@
 .community-root .page-reaction-pill {
   gap: 0.3rem;
   border-radius: 9999px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--community-border);
   padding: 0 0.7rem;
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--community-muted);
   line-height: 1;
-  background: #f1f5f9;
+  background: var(--community-surface);
   font-weight: 500;
 }
 
 .community-root .page-reaction-pill:hover {
-  border-color: #cbd5e1;
-  background: #e2e8f0;
-  color: #475569;
+  border-color: var(--community-border);
+  background: var(--community-surface-hover);
+  color: var(--community-color);
 }
 
 /* Active = light tint of theme accent (--community-accent from appConfig.theme). */
 .community-root .page-reaction-pill.active {
-  border-color: color-mix(in srgb, var(--community-accent, #0284c7) 45%, #ffffff);
-  background: color-mix(in srgb, var(--community-accent, #0284c7) 16%, #ffffff);
+  border-color: color-mix(in srgb, var(--community-accent, #0284c7) 45%, var(--community-bg));
+  background: color-mix(in srgb, var(--community-accent, #0284c7) 16%, var(--community-bg));
   color: var(--community-accent, #0284c7);
   font-weight: 700;
 }
 
 .community-root .page-reaction-pill.active:hover {
-  border-color: color-mix(in srgb, var(--community-accent, #0284c7) 60%, #ffffff);
-  background: color-mix(in srgb, var(--community-accent, #0284c7) 24%, #ffffff);
+  border-color: color-mix(in srgb, var(--community-accent, #0284c7) 60%, var(--community-bg));
+  background: color-mix(in srgb, var(--community-accent, #0284c7) 24%, var(--community-bg));
   color: var(--community-accent, #0284c7);
 }
 
@@ -102,10 +102,10 @@
   left: 0;
   z-index: 40;
   min-width: 180px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--community-bg);
+  border: 1px solid var(--community-border);
   border-radius: var(--community-radius, 8px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--community-shadow);
   padding: 0.45rem;
 }
 
@@ -116,9 +116,9 @@
   left: 14px;
   width: 12px;
   height: 12px;
-  background: #ffffff;
-  border-left: 1px solid #e2e8f0;
-  border-top: 1px solid #e2e8f0;
+  background: var(--community-bg);
+  border-left: 1px solid var(--community-border);
+  border-top: 1px solid var(--community-border);
   transform: translateX(-50%) rotate(45deg);
 }
 
@@ -145,17 +145,17 @@
 }
 
 .community-root .page-reaction-option:hover {
-  background: #f3f4f6;
-  border-color: #e5e7eb;
+  background: var(--community-surface-hover);
+  border-color: var(--community-border);
 }
 
 .community-root .page-reaction-option.active {
-  background: color-mix(in srgb, var(--community-accent, #0284c7) 12%, #ffffff);
-  border-color: color-mix(in srgb, var(--community-accent, #0284c7) 35%, #ffffff);
+  background: color-mix(in srgb, var(--community-accent, #0284c7) 12%, var(--community-bg));
+  border-color: color-mix(in srgb, var(--community-accent, #0284c7) 35%, var(--community-bg));
   box-shadow: none;
 }
 
 .community-root .page-reaction-option.active:hover {
-  background: color-mix(in srgb, var(--community-accent, #0284c7) 18%, #ffffff);
-  border-color: color-mix(in srgb, var(--community-accent, #0284c7) 48%, #ffffff);
+  background: color-mix(in srgb, var(--community-accent, #0284c7) 18%, var(--community-bg));
+  border-color: color-mix(in srgb, var(--community-accent, #0284c7) 48%, var(--community-bg));
 }

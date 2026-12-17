@@ -4,9 +4,23 @@ import { defineNuxtPlugin, useAppConfig, useHead } from '#imports'
 
 type ThemeValue = string | number | null | undefined
 
-function themeVars(theme: CommunityThemeConfig): Record<string, ThemeValue> {
+function declareVars(vars: Record<string, ThemeValue>): string {
+  return Object.entries(vars)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([name, value]) => `${name}:${String(value)};`)
+    .join('')
+}
+
+/**
+ * Build a stylesheet (not inline html style attrs).
+ *
+ * Inline `--community-bg` on `<html>` beats `.dark { --community-bg: ... }` because
+ * custom properties inherit from the same element with higher specificity — so dark
+ * tokens never applied when light values were set via htmlAttrs.style.
+ */
+function themeStyleSheet(theme: CommunityThemeConfig): string {
   const dark = theme.dark
-  return {
+  const root = declareVars({
     '--community-accent': theme.accent,
     '--community-bg': theme.bg,
     '--community-color': theme.color,
@@ -16,7 +30,7 @@ function themeVars(theme: CommunityThemeConfig): Record<string, ThemeValue> {
     '--community-button-font-weight': theme.buttonFontWeight,
     '--community-heading-font': theme.headingFont || theme.buttonFont,
     '--community-heading-font-weight': theme.headingFontWeight ?? theme.buttonFontWeight ?? 700,
-    // Dark overrides — always set *-dark so CSS can use var() without `inherit` fallback
+    // Always set *-dark so CSS can use var() without `inherit` fallback
     // (lightningcss minify rejects `var(--x, inherit)`).
     '--community-button-font-dark': dark?.buttonFont || theme.buttonFont || 'inherit',
     '--community-button-font-weight-dark': dark?.buttonFontWeight ?? theme.buttonFontWeight ?? 600,
@@ -35,29 +49,45 @@ function themeVars(theme: CommunityThemeConfig): Record<string, ThemeValue> {
       '--community-bg-dark': dark.bg || theme.bg,
       '--community-color-dark': dark.color || theme.color,
     }),
-  }
+  })
+
+  const darkActive = declareVars({
+    '--community-accent': 'var(--community-accent-dark)',
+    '--community-bg': 'var(--community-bg-dark)',
+    '--community-color': 'var(--community-color-dark)',
+    '--community-button-font': 'var(--community-button-font-dark)',
+    '--community-button-font-weight': 'var(--community-button-font-weight-dark)',
+    '--community-heading-font': 'var(--community-heading-font-dark)',
+    '--community-heading-font-weight': 'var(--community-heading-font-weight-dark)',
+  })
+
+  return `:root{${root}}.dark,html.dark{${darkActive}}`
 }
 
-function toInlineStyle(vars: Record<string, ThemeValue>): Record<string, string> {
-  const style: Record<string, string> = {}
-  for (const [name, value] of Object.entries(vars)) {
-    if (value !== undefined && value !== null && value !== '')
-      style[name] = String(value)
-  }
-  return style
-}
-
-// Rendered as inline style on <html> during SSR too, so prerendered pages paint themed.
+// Injected as a <style> tag during SSR too, so prerendered pages paint themed
+// and `.dark` on <html> can override light tokens.
 export default defineNuxtPlugin(() => {
   const appConfig = useAppConfig() as { community?: CommunityAppConfig }
-  const style = computed(() => {
+  const cssText = computed(() => {
     const theme = appConfig.community?.theme
     return theme
-      ? toInlineStyle(themeVars(theme))
-      : {}
+      ? themeStyleSheet(theme)
+      : ''
   })
 
   useHead({
-    htmlAttrs: { style },
+    style: computed(() => {
+      const text = cssText.value
+      if (!text) {
+        return []
+      }
+
+      return [
+        {
+          key: 'community-theme',
+          textContent: text,
+        },
+      ]
+    }),
   })
 })

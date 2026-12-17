@@ -5,7 +5,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  background: rgba(15, 23, 42, 0.6);
+  background: rgb(15 23 42 / 0.6);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -15,18 +15,17 @@
 }
 
 .community-root .modal-card {
-  background: #ffffff;
+  background: var(--community-bg);
   border-radius: var(--community-radius, 8px);
   max-width: 600px;
   width: 100%;
   max-height: 85vh;
   display: flex;
   flex-direction: column;
-  box-shadow:
-    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-    0 8px 10px -6px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--community-shadow);
   overflow: hidden;
   animation: modalFadeIn 0.2s ease-out;
+  color: var(--community-color);
 }
 
 @keyframes modalFadeIn {
@@ -42,18 +41,18 @@
 
 .community-root .modal-header {
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--community-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #f8fafc;
+  background: var(--community-surface);
 }
 
 .community-root .modal-header h4 {
   margin: 0;
   font-size: 1.1rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--community-heading);
 }
 
 .community-root .close-icon {
@@ -61,12 +60,12 @@
   border: none;
   font-size: 1.25rem;
   cursor: pointer;
-  color: #64748b;
+  color: var(--community-muted);
   line-height: 1;
 }
 
 .community-root .close-icon:hover {
-  color: #334155;
+  color: var(--community-heading);
 }
 
 .community-root .modal-content {
@@ -74,14 +73,14 @@
   overflow-y: auto;
   font-size: 0.9rem;
   line-height: 1.6;
-  color: #334155;
+  color: var(--community-color);
 }
 
 .community-root .modal-content h5 {
   margin: 1.2rem 0 0.4rem;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--community-heading);
 }
 
 .community-root .modal-content h5:first-child {
@@ -99,8 +98,8 @@
 
 .community-root .modal-footer {
   padding: 0.75rem 1.25rem;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--community-border);
   display: flex;
   justify-content: flex-end;
-  background: #f8fafc;
+  background: var(--community-surface);
 }
