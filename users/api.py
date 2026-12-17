@@ -103,20 +103,22 @@ def delete_me(request: HttpRequest, payload: DeleteMeIn):
 @router.get("/auth/providers/", response={200: list[ProviderOut]})
 def list_auth_providers(request: HttpRequest):
     """
-    Lists all active social login providers configured in Django Admin for the current site,
-    plus the native passwordless Email Link provider.
+    Returns OAuth SocialApps linked to the Site for this request Host, plus
+    always-on ``email_link`` (magic link). Guest posting is UI-only and not listed here.
+
+    Configure OAuth providers per Site in Django Admin (Social applications → Sites).
     """
     adapter = get_adapter()
-    apps = adapter.list_apps(request)
     providers = [
         ProviderOut(
             id=app.provider,
             name=app.name or app.provider.title(),
-            client_id=app.client_id,
+            client_id=app.client_id or None,
         )
-        for app in apps
+        for app in adapter.list_apps(request)
+        if app.provider != "email_link"
     ]
-    # Always offer passwordless Email Link as an available provider
+    # Always available on every community host (not configured via SocialApp)
     providers.append(ProviderOut(id="email_link", name="Email Link"))
     return providers
 

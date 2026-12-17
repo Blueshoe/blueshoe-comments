@@ -92,14 +92,44 @@ class TestUsersAPI:
 
     def test_list_auth_providers(self, client):
         site = Site.objects.get_current()
+        site.domain = "testserver"
+        site.save()
         app = SocialApp.objects.create(provider="github", name="GitHub", client_id="test_gh_client_id")
         app.sites.add(site)
 
-        res = client.get("/api/auth/providers/")
+        res = client.get("/api/auth/providers/", HTTP_HOST="testserver")
         assert res.status_code == 200
         data = res.json()
-        assert len(data) >= 1
+        assert {p["id"] for p in data} == {"github", "email_link"}
         assert any(p["id"] == "github" and p["name"] == "GitHub" for p in data)
+
+    def test_list_auth_providers_filtered_by_site(self, client):
+        """OAuth SocialApps are site-scoped; email_link is always appended."""
+        blueshoe = Site.objects.get_current()
+        blueshoe.domain = "community.blueshoe.io"
+        blueshoe.save()
+
+        hurricane, _ = Site.objects.get_or_create(
+            domain="community.django-hurricane.io",
+            defaults={"name": "Django Hurricane"},
+        )
+
+        gh = SocialApp.objects.create(provider="github", name="GitHub", client_id="gh")
+        gh.sites.add(blueshoe, hurricane)
+        google = SocialApp.objects.create(provider="google", name="Google", client_id="google")
+        google.sites.add(blueshoe)
+
+        res_io = client.get("/api/auth/providers/", HTTP_HOST="community.blueshoe.io")
+        assert res_io.status_code == 200
+        assert {p["id"] for p in res_io.json()} == {"github", "google", "email_link"}
+
+        res_hurr = client.get(
+            "/api/auth/providers/",
+            HTTP_HOST="community.django-hurricane.io",
+        )
+        assert res_hurr.status_code == 200
+        assert {p["id"] for p in res_hurr.json()} == {"github", "email_link"}
+
 
     def test_get_auth_session(self, client):
         # 1. Unauthenticated
@@ -138,9 +168,16 @@ class TestUsersAPI:
         assert session_res.json()["is_authenticated"] is False
 
     def test_oauth_error_page_domain_sensitive(self, client):
-        site = Site.objects.get_current()
+        site_io, _ = Site.objects.get_or_create(
+            domain="community.blueshoe.io",
+            defaults={"name": "Blueshoe IO"},
+        )
+        site_de, _ = Site.objects.get_or_create(
+            domain="community.blueshoe.de",
+            defaults={"name": "Blueshoe DE"},
+        )
         app = SocialApp.objects.create(provider="github", name="GitHub", client_id="test_client_id")
-        app.sites.add(site)
+        app.sites.add(site_io, site_de)
 
         # 1. IO Domain
         res_io = client.get("/accounts/github/login/callback/", HTTP_HOST="community.blueshoe.io")
@@ -290,8 +327,8 @@ class TestUsersAPI:
         assert "@x.com" in req.user.email
 
     def test_magic_link_flow(self, client, mailoutbox):
-        # 1. Providers endpoint includes email_link
-        prov_res = client.get("/api/auth/providers/")
+        # 1. Providers endpoint always includes email_link (even with no SocialApps)
+        prov_res = client.get("/api/auth/providers/", HTTP_HOST="community.blueshoe.io")
         assert prov_res.status_code == 200
         provider_ids = [p["id"] for p in prov_res.json()]
         assert "email_link" in provider_ids
@@ -301,6 +338,7 @@ class TestUsersAPI:
             "/api/auth/magic-link/request/",
             data={"email": "not-an-email"},
             content_type="application/json",
+            HTTP_HOST="community.blueshoe.io",
         )
         assert bad_req.status_code == 400
 

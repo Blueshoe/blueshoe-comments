@@ -77,8 +77,11 @@ class CustomAccountAdapter(DefaultAccountAdapter):
 
 class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
     """
-    Robust multi-tenant social app lookup matching request host without MultipleObjectsReturned,
-    and automatic account connection for verified emails and placeholder assignment for Twitter.
+    Resolve SocialApps by request Host → Site.domain (not hardcoded SITE_ID).
+
+    ``SocialApp.objects.on_site(request)`` uses ``get_current_site`` / ``SITE_ID``,
+    so every community host would otherwise see site 1's providers. Admin assigns
+    providers per Site; we honour that for list + login.
     """
 
     def pre_social_login(self, request: HttpRequest, sociallogin) -> None:
@@ -121,6 +124,27 @@ class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
             user.first_name = data["name"][:30]
         return user
 
+    @staticmethod
+    def _apps_for_request_host(qs, request: HttpRequest | None):
+        """SocialApps linked to a Site whose domain matches the request Host."""
+        if not request:
+            return qs.none()
+
+        host = request.get_host().split(":")[0].lower()
+        # 1. Exact community host (e.g. community.django-hurricane.io)
+        direct = qs.filter(sites__domain__iexact=host)
+        if direct.exists():
+            return direct
+
+        # 2. Bare product domain if Site was stored without community. prefix
+        bare = host.removeprefix("community.").removeprefix("comments.")
+        if bare and bare != host:
+            root = qs.filter(sites__domain__iexact=bare)
+            if root.exists():
+                return root
+
+        return qs.none()
+
     def get_app(self, request: HttpRequest, provider: str, client_id: str | None = None) -> SocialApp:
         if client_id:
             return SocialApp.objects.get(provider=provider, client_id=client_id)
@@ -129,28 +153,38 @@ class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
         if not qs.exists():
             raise SocialApp.DoesNotExist(f"No SocialApp found for provider '{provider}'.")
 
-        if request:
-            host = request.get_host().split(":")[0].lower()
-            # 1. Direct host match on site domain (e.g. community.blueshoe.io)
-            direct = qs.filter(sites__domain__iexact=host).first()
-            if direct:
-                return direct
+        matched = self._apps_for_request_host(qs, request)
+        if matched.exists():
+            return matched.first()
 
-            # 2. Match root domain (e.g. blueshoe.io from community.blueshoe.io)
-            clean_host = host.removeprefix("community.")
-            root = qs.filter(sites__domain__icontains=clean_host).first()
-            if root:
-                return root
-
-        # 3. Fallback to first available app for this provider
+        # OAuth internals sometimes call get_app without a usable Host — fall back to
+        # the (usually unique) SocialApp for this provider. list_apps stays host-strict.
         return qs.first()
+
 
     def list_apps(
         self, request: HttpRequest, provider: str | None = None, client_id: str | None = None
     ) -> list[SocialApp]:
-        if not provider:
-            return super().list_apps(request, provider=provider, client_id=client_id)
-        try:
-            return [self.get_app(request, provider, client_id=client_id)]
-        except SocialApp.DoesNotExist:
+        if provider:
+            try:
+                return [self.get_app(request, provider, client_id=client_id)]
+            except SocialApp.DoesNotExist:
+                return []
+
+        qs = SocialApp.objects.all()
+        if client_id:
+            qs = qs.filter(client_id=client_id)
+
+        matched = self._apps_for_request_host(qs, request)
+        if not matched.exists():
             return []
+
+        seen: set[str] = set()
+        apps: list[SocialApp] = []
+        for app in matched:
+            key = app.provider_id or app.provider
+            if key in seen:
+                continue
+            seen.add(key)
+            apps.append(app)
+        return apps
