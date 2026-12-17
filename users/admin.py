@@ -96,6 +96,7 @@ class EmailLogAdmin(admin.ModelAdmin):
             EmailLog.Trigger.MAGIC_LINK: "#0284c7",  # Sky blue
             EmailLog.Trigger.REPLY_NOTIFICATION: "#7c3aed",  # Purple
             EmailLog.Trigger.COMMENT_PENDING_REVIEW: "#d97706",  # Amber
+            EmailLog.Trigger.STAFF_NEW_COMMENT: "#059669",  # Emerald green
             EmailLog.Trigger.SYSTEM: "#475569",  # Slate
         }
         color = colors.get(obj.trigger, "#475569")

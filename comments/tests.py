@@ -237,6 +237,53 @@ class TestCommentsAPI:
         assert "Hello world" in data["body_html"]
 
     @patch("comments.api.moderate_comment")
+    def test_create_comment_notifies_active_staff_members(self, mock_mod, client, mailoutbox):
+        mock_mod.return_value = ("approved", "clean", "")
+
+        # Create 2 active staff users, 1 inactive staff, 1 regular user
+        User.objects.create_user(username="staff1", email="staff1@blueshoe.de", is_staff=True, is_active=True)
+        User.objects.create_user(username="staff2", email="staff2@blueshoe.de", is_staff=True, is_active=True)
+        User.objects.create_user(
+            username="inactive_staff", email="inactive@blueshoe.de", is_staff=True, is_active=False
+        )
+        User.objects.create_user(username="regular_member", email="regular@blueshoe.de", is_staff=False, is_active=True)
+
+        author = User.objects.create_user(username="reader_writer", email="reader@test.com")
+        client.force_login(author)
+
+        res = client.post(
+            "/api/comments/",
+            data={"thread_slug": "awesome-article", "body_markdown": "This is a great tutorial!"},
+            content_type="application/json",
+            HTTP_HOST="blueshoe.de",
+        )
+        assert res.status_code == 201
+
+        # Verify staff notifications were dispatched
+        staff_recipients = [m.to[0] for m in mailoutbox if "New comment" in m.subject]
+        assert "staff1@blueshoe.de" in staff_recipients
+        assert "staff2@blueshoe.de" in staff_recipients
+        assert "inactive@blueshoe.de" not in staff_recipients
+        assert "regular@blueshoe.de" not in staff_recipients
+
+        # Verify email contents
+        staff_mail = next(m for m in mailoutbox if "New comment" in m.subject)
+        assert "[blueshoe.de] New comment by reader_writer (Approved (Live))" == staff_mail.subject
+        assert "awesome-article" in staff_mail.body
+        assert "This is a great tutorial!" in staff_mail.body
+        assert "https://blueshoe.de/admin/comments/comment/" in staff_mail.body
+
+        # Verify EmailLog audit entry
+        from users.models import EmailLog
+
+        log = EmailLog.objects.filter(
+            trigger=EmailLog.Trigger.STAFF_NEW_COMMENT, recipient="staff1@blueshoe.de"
+        ).first()
+        assert log is not None
+        assert log.status == EmailLog.Status.SENT
+        assert log.site_host == "blueshoe.de"
+
+    @patch("comments.api.moderate_comment")
     @patch("comments.api.verify_solution_v1")
     def test_create_comment_guest_with_altcha(self, mock_verify, mock_mod, client):
         mock_verify.return_value = (True, None)
@@ -405,6 +452,30 @@ class TestCommentsAPI:
         client.force_login(user2)
         res = client.delete(f"/api/comments/{comment.id}/", HTTP_HOST="blueshoe.de")
         assert res.status_code == 404
+
+    def test_comment_created_at_migration_and_editing(self):
+        import datetime
+
+        from django.utils import timezone
+
+        # 1. Historical migration creation preserves timestamp
+        historical_date = timezone.now() - datetime.timedelta(days=800)
+        c = Comment.objects.create(
+            site_host="blueshoe.de",
+            thread_slug="hist-1",
+            body_markdown="Migrated from Disqus",
+            status="approved",
+            created_at=historical_date,
+        )
+        c.refresh_from_db()
+        assert c.created_at == historical_date
+
+        # 2. Manual edit / correction updates timestamp
+        corrected_date = timezone.now() - datetime.timedelta(days=1000)
+        c.created_at = corrected_date
+        c.save()
+        c.refresh_from_db()
+        assert c.created_at == corrected_date
 
     def test_captcha_challenge(self, client):
         res = client.get("/api/captcha/challenge/")

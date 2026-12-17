@@ -72,6 +72,12 @@ class TestAdminModerationAndObservability:
         # Test bulk actions
         request = rf.get("/")
         request.user = staff
+
+        # Test created_at is editable in admin form for migration/correction
+        form_class = admin_instance.get_form(request, c)
+        assert "created_at" in form_class.base_fields
+        assert "created_at" not in admin_instance.get_readonly_fields(request, c)
+
         from django.contrib.messages.middleware import MessageMiddleware
         from django.contrib.sessions.middleware import SessionMiddleware
 

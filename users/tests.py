@@ -400,3 +400,93 @@ class TestUsersAPI:
 
         assert hasattr(jwt, "decode")
         assert hasattr(jwtkit, "verify_and_decode")
+
+    def test_google_login_auto_connects_existing_business_account_and_redirects_de(self, rf):
+        from allauth.account.models import EmailAddress
+        from allauth.socialaccount.helpers import complete_social_login
+        from allauth.socialaccount.models import SocialAccount, SocialLogin
+        from allauth.socialaccount.providers.google.provider import GoogleProvider
+        from django.contrib.auth.middleware import AuthenticationMiddleware
+        from django.contrib.messages.middleware import MessageMiddleware
+        from django.contrib.sessions.middleware import SessionMiddleware
+
+        from users.adapter import CustomAccountAdapter
+
+        # 1. Existing business staff user already created in database
+        existing_user = User.objects.create_user(
+            username="robert_admin", email="robert_unique@blueshoe.de", is_staff=True
+        )
+
+        site = Site.objects.get_current()
+        site.domain = "community.blueshoe.de"
+        site.save()
+
+        app, _ = SocialApp.objects.get_or_create(provider="google", name="Google", client_id="test_google_client")
+        app.sites.add(site)
+
+        # 2. Google OAuth callback request arriving on community.blueshoe.de
+        req = rf.get("/accounts/google/login/callback/", HTTP_HOST="community.blueshoe.de")
+        SessionMiddleware(lambda r: None).process_request(req)
+        AuthenticationMiddleware(lambda r: None).process_request(req)
+        MessageMiddleware(lambda r: None).process_request(req)
+        req.session.save()
+
+        account = SocialAccount(
+            provider="google",
+            uid="google_business_12345",
+            extra_data={"email": "robert_unique@blueshoe.de", "name": "Robert Blueshoe"},
+        )
+        user = User()
+        login = SocialLogin(account=account, user=user)
+        login.email_addresses = [EmailAddress(email="robert_unique@blueshoe.de", verified=True, primary=True)]
+        login.provider = GoogleProvider(req, app=app)
+
+        res = complete_social_login(req, login)
+        assert res.status_code == 302
+        assert req.user.is_authenticated is True
+        assert req.user.id == existing_user.id
+        assert req.user.email == "robert_unique@blueshoe.de"
+
+        # Check domain-aware redirect for blueshoe.de host
+        redirect_url = CustomAccountAdapter(req).get_login_redirect_url(req)
+        assert redirect_url == "https://www.blueshoe.de/auth-callback.html"
+
+    def test_generic_multi_tenant_login_redirect_url(self, rf):
+        from users.adapter import CustomAccountAdapter
+
+        # 1. Gefyra Dev
+        req_gefyra = rf.get("/accounts/google/login/callback/", HTTP_HOST="community.gefyra.dev", secure=True)
+        assert (
+            CustomAccountAdapter(req_gefyra).get_login_redirect_url(req_gefyra)
+            == "https://gefyra.dev/auth-callback.html"
+        )
+
+        # 2. Django Hurricane
+        req_hurr = rf.get("/accounts/google/login/callback/", HTTP_HOST="community.django-hurricane.io", secure=True)
+        assert (
+            CustomAccountAdapter(req_hurr).get_login_redirect_url(req_hurr)
+            == "https://django-hurricane.io/auth-callback.html"
+        )
+
+        # 3. Blueshoe IO
+        req_io = rf.get("/accounts/google/login/callback/", HTTP_HOST="community.blueshoe.io", secure=True)
+        assert (
+            CustomAccountAdapter(req_io).get_login_redirect_url(req_io) == "https://www.blueshoe.io/auth-callback.html"
+        )
+
+        # 4. Localhost
+        req_local = rf.get("/accounts/google/login/callback/", HTTP_HOST="localhost:8079", secure=False)
+        assert (
+            CustomAccountAdapter(req_local).get_login_redirect_url(req_local) == "http://localhost/auth-callback.html"
+        )
+
+        # 5. Explicit safe next parameter takes precedence
+        req_explicit = rf.get(
+            "/accounts/google/login/callback/?next=https://gefyra.dev/docs/custom-callback.html",
+            HTTP_HOST="community.gefyra.dev",
+            secure=True,
+        )
+        assert (
+            CustomAccountAdapter(req_explicit).get_login_redirect_url(req_explicit)
+            == "https://gefyra.dev/docs/custom-callback.html"
+        )
