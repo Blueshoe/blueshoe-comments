@@ -122,6 +122,10 @@
   border-top: 1px solid var(--community-border, #e2e8f0);
 }
 
+.community-root .comments-empty {
+  margin: 0;
+}
+
 .community-root .comments-meta {
   display: flex;
   align-items: center;

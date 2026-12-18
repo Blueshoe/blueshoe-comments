@@ -547,7 +547,10 @@ function onReply(comment: CommunityComment) {
 
         <hr class="composer-divider">
 
-        <div class="comments-meta">
+        <p v-if="totalCount === 0" class="widget-subtitle comments-empty">
+          {{ t('commentCountEmpty') }}
+        </p>
+        <div v-else class="comments-meta">
           <span class="comments-count">{{ countLabel }}</span>
         </div>
 
