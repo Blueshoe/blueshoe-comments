@@ -161,7 +161,6 @@ class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
         # the (usually unique) SocialApp for this provider. list_apps stays host-strict.
         return qs.first()
 
-
     def list_apps(
         self, request: HttpRequest, provider: str | None = None, client_id: str | None = None
     ) -> list[SocialApp]:

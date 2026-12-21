@@ -130,7 +130,6 @@ class TestUsersAPI:
         assert res_hurr.status_code == 200
         assert {p["id"] for p in res_hurr.json()} == {"github", "email_link"}
 
-
     def test_get_auth_session(self, client):
         # 1. Unauthenticated
         res1 = client.get("/api/auth/session/")
