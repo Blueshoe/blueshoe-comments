@@ -60,7 +60,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-format": "^2.0.1",
     "nuxt": "^4.0.0",
-    "sass": "^1.89.0",
+    "sass": "^2.2.0",
     "typescript": "~7.1.2",
     "vue": "^3.5.0",
     "vue-tsc": "^3.3.14"
