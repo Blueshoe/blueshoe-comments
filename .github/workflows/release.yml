@@ -54,7 +54,7 @@ jobs:
         run: npm publish --access public --provenance || npm publish --access public
 
       - name: Create GitHub Release and upload Assets
-        uses: softprops/action-gh-release@v3.1.0
+        uses: softprops/action-gh-release@v3.1.1
         with:
           name: Release ${{ github.ref_name }}
           draft: false
